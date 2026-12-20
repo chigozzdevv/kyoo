@@ -53,8 +53,8 @@ function OriginChooser({
 }) {
   const { auth, notify } = useDesk()
   const [item, pick] = useState<RecordInfo>()
-  const [session] = useState(uuid)
-  const { error, pending, run } = useAction()
+  const [session, resetOperation] = useState(uuid)
+  const { error, pending, run, warn } = useAction()
   if (!t.official) return null
   const { type, url } = t.official
   return (
@@ -79,7 +79,18 @@ function OriginChooser({
       </Note>
       {auth.roles.includes('reviewer') ? (
         <>
-          <Selected label="Original document" value={item} set={pick} confluenceOnly />
+          <fieldset className="ky-plain" disabled={pending}>
+            <Selected
+              label="Original document"
+              value={item}
+              set={(record) => {
+                pick(record)
+                resetOperation(uuid())
+                warn('')
+              }}
+              confluenceOnly
+            />
+          </fieldset>
           <Feedback error={error} pending={pending}>
             {error && (
               <Btn className="qa-lean" onClick={reload}>
@@ -146,16 +157,9 @@ function Guidance({ t, f, s }: { t: Template; f: Question; s: Sheet }) {
           ))}
         </ol>
       )}
-      {f.totals?.length ? (
-        <p>
-          Totals for{' '}
-          {f.totals
-            .map((i) => f.columns?.[i]?.title)
-            .filter(Boolean)
-            .join(', ')}
-          .
-        </p>
-      ) : null}
+      {!!f.totals?.length && (
+        <p>Kyoo calculates a total across rows for {unit(f.totals.length, 'column')}.</p>
+      )}
       {f.na && <p>Explain any “not applicable” decision.</p>}
       {!!used.length && <p>Also used in {used.map((x) => x.title).join(', ')}.</p>}
       <span className="qa-micro">A reviewer checks the source and version before approval.</span>

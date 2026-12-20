@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { type Access, coverage } from '../src/server/coverage'
 import { acceptEvidence, approveCheck } from '../src/server/decisions'
-import { matchSource } from '../src/server/evidence'
+import { assess, matchSource } from '../src/server/evidence'
 import { structure } from '../src/server/expectations'
 import { migrate } from '../src/server/revision'
 import { proposeWork } from '../src/server/workflow'
@@ -21,7 +21,7 @@ function calendar(index: number): SourceData {
       parts: [
         'Approved university academic calendar ' +
           years[index] +
-          '\\nFirst semester teaching begins in October.',
+          '\nFirst semester teaching begins in October.',
       ],
     },
     proof: { ...ref, sha: 'hash' + index, size: 100 },
@@ -61,6 +61,46 @@ function calendarReview() {
   approveCheck(r, 'calendar', reviewer, true, access)
   return r
 }
+it('keeps uncertain approvals and incomplete teaching periods out of batch review', () => {
+  const review = calendarReview()
+  const rule = nuc.rules.find((r) => r.id === 'calendar')
+  if (!rule) throw Error('Missing calendar rule')
+  const item = review.checks.find((x) => x.id === rule.id)?.items[0]
+  if (!item) throw Error('Missing expected calendar')
+  const check = (
+    header: string,
+    term = 'First semester starts in October 2020.',
+    checks: string[] = [],
+  ) =>
+    assess({ ...rule, checks }, item, {
+      document: { parts: [header + ' academic calendar 2020/2021', term] },
+    })
+  expect(check('Approved').result, check('Approved').reason).toBe('match')
+  for (const label of [
+    'Not approved',
+    'Approval pending',
+    'Draft approved',
+    'Approved, later withdrawn',
+    'Approved: No',
+    'Not yet ratified',
+    'Yet to be approved',
+    'To be adopted',
+    'Hasn’t been approved',
+  ]) {
+    expect(check(label).result, label).toBe('question')
+  }
+  expect(check('Approved', 'Semester teaching dates.').result).toBe('question')
+  expect(check('Approved', 'Senate approved this on 1 October 2020. Term dates TBC.').result).toBe(
+    'question',
+  )
+  expect(check('Approved', 'First semester starts in October 2024.').result).toBe('question')
+  const required = ['Exact teaching dates']
+  expect(check('Approved', undefined, required).result).toBe('question')
+  expect(check('Approved', 'Semester starts 04/10/2020.', required).result).toBe('question')
+  expect(
+    check('Approved', 'First semester from 1 October 2020 to 20 January 2021.', required).result,
+  ).toBe('match')
+})
 it('five separate academic calendars, one replacement, stale decision rejected and archived version kept', () => {
   const r = calendarReview()
   expect(coverage(r, access)[0]).toMatchObject({ count: 5, status: 'Approved' })

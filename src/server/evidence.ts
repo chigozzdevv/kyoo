@@ -1,3 +1,4 @@
+import { dateOptions } from '../forms/citations'
 import { lookup, normalized, type Offering, type Programme } from '../shared/directory'
 import { ensure } from '../shared/errors'
 import {
@@ -13,6 +14,7 @@ import {
 } from '../shared/review'
 import { type Ref, revKey, type SourceData } from '../shared/source'
 import type { Rule } from '../shared/standards'
+import { calendarTitle, checkCalendar } from './calendarChecks'
 import { evaluateCredits } from './credits'
 import { considers, improvement, interpretAI } from './criteria'
 import { currentRules, periodId } from './expectations'
@@ -90,9 +92,9 @@ export function paperDetails(s: Content) {
     q.term ||
     header.match(/\b((?:1st|first|2nd|second|3rd|third))\s+(?:semester|term)\b/i)?.[1] ||
     header.match(/\b(?:semester|term)\s+([123]|one|two|three|first|second|third)\b/i)?.[1]
-  const date = (q['examination date'] || q['exam date'] || q.date || '').match(
-    /\b\d{4}-\d\d-\d\d\b/,
-  )?.[0]
+  const possibleDates = dateOptions(q['examination date'] || q['exam date'] || q.date || '')
+  const date = possibleDates.length === 1 ? possibleDates[0] : undefined
+  if (possibleDates.length > 1) multiple.add('examination date')
   const title = q['course title'] || q['course name'] || q.title
   const code = q['course code'] || q['course number'] || q['paper code'] || q['unit code']
   const programme = q.programme || q.program || q['programme name'] || q['program name']
@@ -208,6 +210,17 @@ export function evaluatePaper(
         o.date +
         '. Check for a rescheduled exam.',
     )
+  if (
+    /(?:^|\n)\s*(?:(?:status|version)\s*[:-]\s*)?(?:draft|provisional|mock|specimen|practice|sample|not\s+(?:for\s+use|approved))\b(?:\s*(?:copy|version|final.year|exam(?:ination)?|question|paper|only)\b|[ .:-]*(?:\n|$))/im.test(
+      header,
+    ) ||
+    /\b(?:draft|sample|practice|specimen|mock)\s+(?:exam(?:ination)?|question paper)\b/i.test(
+      header,
+    )
+  )
+    return unclear(
+      'The paper may be provisional or for practice. Verify the final issued paper before accepting it.',
+    )
   const missing: string[] = []
   if (!code && ![o.code, ...o.aliases].some((a) => hasCode(header, a))) missing.push('course code')
   if (!title && !words(header, o.name)) missing.push('course title')
@@ -283,7 +296,7 @@ const titleTokens = (s: string) =>
     )
     .slice(0, 14)
 const phrases: Partial<Record<Rule['method'], RegExp>> = {
-  calendar: /\b(?:academic|institutional|school|university|teaching)\s+calendar\b/i,
+  calendar: calendarTitle,
   staff:
     /\b(?:staff list|staff roster|academic staff|faculty roster|personnel register|list of staff)\b/i,
   curriculum: /\b(?:curriculum|syllabi|syllabus|course outline)\b/i,
@@ -353,25 +366,7 @@ export function assess(
         [],
         location,
       )
-    points.push('Academic session · ' + item.period)
-    if (
-      !phrases.calendar?.test(text) ||
-      !/\b(?:semester|term|resumption|session starts|teaching begins)\b/i.test(text) ||
-      !/\b(?:approved|ratified|adopted)\b/i.test(text) ||
-      sessions.length > 1
-    )
-      return result(
-        'question',
-        'Verify the approved calendar and the exact dates for this session.',
-        points,
-        location,
-      )
-    return result(
-      'match',
-      'This calendar names the selected session and includes approval and teaching periods.',
-      points,
-      location,
-    )
+    return checkCalendar(rule, s.document.parts, item.period, location, sessions.length > 1)
   }
   if (item.kind === 'baseline')
     return result('question', item.target || 'Verify the approved baseline.', [], location)

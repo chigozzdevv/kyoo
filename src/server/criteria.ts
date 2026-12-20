@@ -63,7 +63,7 @@ const scopes: Record<string, EvidenceTest> = {
       ],
       [
         'Applied task',
-        /\b(?:students? (?:will |shall |must )?|build |classif\w*|predict\w*|implement\w*|detect\w*|optimi[sz]\w*)/i,
+        /\b(?:build|classify|predict|implement|detect|optimi[sz]e|evaluate|develop|design|apply|train|deploy|create|analyse|analyze|solve|forecast)\s+(?!(?:and|or)\b)[a-z0-9]/i,
       ],
     ],
   },
@@ -80,17 +80,37 @@ function supported(text: string, re: RegExp) {
         !/\b(?:no|not|not yet|without|lacks?|omit\w*|missing|exclude\w*|pending|tbd)\b/i.test(s),
     )
 }
+function appliedEvidence(part: string) {
+  let separator: string | undefined
+  return part
+    .split(/\n/)
+    .filter((line) => {
+      if (/\bcourse (?:title|name|code)\b/i.test(line) && /\bcredits?\b/i.test(line)) {
+        separator = ['\t', ';', ','].find((s) => line.split(s).length >= 4)
+      }
+      if (separator && line.split(separator).length >= 4) return false
+      return (
+        !/^\s*(?:(?:degree )?program(?:me)?|department|campus|award)(?: name| code)?\s*[:=]/i.test(
+          line,
+        ) && !/\s[·|]\s[^.]*\bcampus\s*$/i.test(line)
+      )
+    })
+    .join('\n')
+}
 export function interpretAI(rule: Rule, parts: string[], subject: boolean): Assessment | undefined {
   const test = scopes[rule.id]
   if (!test || rule.impact !== 'cac-ai-2027') return
   const text = parts.join('\n')
-  const index = parts.findIndex((part) => test.relevant.test(part))
+  // A list of courses can contain names of domains and techniques. It cannot
+  // establish a student's applied task without an assignment or description.
+  const evidence = rule.id === 'ai-practice' ? parts.map(appliedEvidence) : parts
+  const index = evidence.findIndex((part) => test.relevant.test(part))
   const location = index < 0 ? 'Document' : 'Part ' + (index + 1)
   const points: string[] = [],
     missing: string[] = []
   if (index < 0) missing.push(rule.proof)
   for (const [name, re] of test.signals) {
-    const n = parts.findIndex((s) => supported(s, re))
+    const n = evidence.findIndex((s) => supported(s, re))
     if (n < 0) missing.push(name)
     else points.push(name + ' · Part ' + (n + 1))
   }

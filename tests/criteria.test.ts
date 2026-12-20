@@ -1,10 +1,12 @@
 import { expect, it } from 'vitest'
 import { courseMap, evaluateCredits } from '../src/server/credits'
 import { improvement } from '../src/server/criteria'
-import { assess } from '../src/server/evidence'
+import { assess, upsertCandidate } from '../src/server/evidence'
 import { expected } from '../src/server/expectations'
 import { creditColumns } from '../src/shared/credits'
 import type { Programme } from '../src/shared/directory'
+import type { Candidate } from '../src/shared/review'
+import { revKey } from '../src/shared/source'
 import { abetEditions, changeGroup } from '../src/standards/abet'
 
 const programme = (code: string): Programme => ({
@@ -120,4 +122,60 @@ it('separates measurements and an action from any claim about causation', () => 
   expect(improvement(['Baseline 50 of 30. Follow-up 1 of 0.']).reason).toMatch(
     /initial measurement.*follow-up/,
   )
+})
+
+it('distinguishes an applied project from course titles, then refreshes only undecided matches on rescan', () => {
+  const rule = abetEditions[0].rules.find((v) => v.id === 'ai-practice')
+  if (!rule) throw new Error('Expected the applied AI rule')
+  const item = expected(rule, rule.title)
+  const map = sheet(p.code)
+    .replace('Course 1,', 'Applied AI,')
+    .replace('Course 2,', 'Finance,')
+    .replace('Course 3,', 'Classification,')
+    .replace('Course 4,', 'Build predictive models,')
+  const read = (...parts: string[]) => assess(rule, item, { document: { parts } }, p)
+  expect(read(map).result).toBe('question')
+  expect(
+    read('Programme: ABC Robotics\nApplied AI project brief. Students will build a model.').reason,
+  ).toContain('Application area')
+  expect(
+    read(
+      'Programme: ABC\nApplied AI project brief. Domain: agriculture. Students do not build a model.',
+    ).reason,
+  ).toContain('Applied task')
+  const brief =
+    'Programme: ABC\nApplied AI project brief. Application domain: agriculture. Students must classify crop damage.'
+  expect(read(map, brief).result).toBe('match')
+  const old: Candidate = {
+    ...read(brief),
+    proof: {
+      kind: 'file',
+      id: 'att5',
+      page: '4',
+      space: '3',
+      version: 1,
+      sha: 'a'.repeat(64),
+      size: 200,
+    },
+    trace: { via: 'Teamwork Graph' },
+    when: 1,
+  }
+  const next: Candidate = { ...old, ...read(map), trace: { via: 'Confluence' }, when: 2 }
+  item.options = [structuredClone(old)]
+  expect(upsertCandidate(item, next)).toMatchObject({
+    result: 'question',
+    trace: { via: 'Teamwork Graph' },
+  })
+  item.options = [structuredClone(old)]
+  item.accepted = {
+    actor: 'reviewer',
+    at: 1,
+    reason: 'Verified',
+    matches: [revKey(old.proof)],
+    checks: [],
+  }
+  expect(upsertCandidate(item, next)).toMatchObject({ result: 'match', when: 1 })
+  delete item.accepted
+  item.options = [{ ...old, submittedBy: 'staff', request: 'request' }]
+  expect(upsertCandidate(item, next)).toMatchObject({ result: 'match', submittedBy: 'staff' })
 })

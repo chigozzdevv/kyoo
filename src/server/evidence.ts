@@ -465,7 +465,15 @@ export function makeCandidate(
 export function upsertCandidate(item: Expected, next: Candidate) {
   const prior = item.options.find((c) => revKey(c.proof) === revKey(next.proof))
   if (prior && !next.submittedBy && !prior.rejected && !prior.retired) {
-    if (next.trace.via === 'Teamwork Graph') prior.trace = next.trace
+    if (!prior.submittedBy && !item.accepted?.matches.includes(revKey(prior.proof))) {
+      ensure(
+        prior.proof.sha === next.proof.sha,
+        'This version has different contents. Check the original record before using it.',
+        'changed',
+      )
+      const trace = next.trace.via === 'Teamwork Graph' ? next.trace : prior.trace
+      Object.assign(prior, next, { trace })
+    }
     return prior
   }
   if (prior) {

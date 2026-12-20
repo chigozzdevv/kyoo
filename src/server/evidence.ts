@@ -260,14 +260,18 @@ export function evaluatePaper(
 export function relatedPaper(s: SourceData, items: Expected[], q: Paper) {
   const papers = items.filter((i) => i.course)
   // A filename can identify an intended slot, never establish coverage. The header and body have to pass independently.
-  const intended = papers.filter((i) => {
+  const named = papers.filter((i) => {
     const o = i.course as Offering
-    return (
-      hasCode(s.title, o.code) &&
-      sameSession(s.title, o.session) &&
-      [o.semester, term(o.semester), termId(o.semester)].some((t) => words(s.title, t))
-    )
+    return hasCode(s.title, o.code) && sameSession(s.title, o.session)
   })
+  const intended = named.filter((i) => {
+    const o = i.course as Offering
+    return [o.semester, term(o.semester), termId(o.semester)].some((t) => words(s.title, t))
+  })
+  if (intended.length === 1) return intended[0]
+  // An unambiguous annual slot lets us report a misfiled paper even when the
+  // filename omits the semester. The document still has to pass evaluatePaper.
+  if (named.length === 1 && sessionMarks(s.title).length === 1) return named[0]
   const described = papers.filter((i) => {
     const o = i.course as Offering
     const likelyCode = q.code
@@ -279,7 +283,7 @@ export function relatedPaper(s: SourceData, items: Expected[], q: Paper) {
       (!q.semester || termId(q.semester) === termId(o.semester))
     )
   })
-  return intended.length === 1 ? intended[0] : described.length === 1 ? described[0] : undefined
+  return described.length === 1 ? described[0] : undefined
 }
 const titleTokens = (s: string) =>
   normalized(s)

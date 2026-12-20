@@ -180,6 +180,23 @@ describe('Review scope', () => {
   })
 })
 describe('Verified paper matching', () => {
+  it('identifies misfiled papers by a unique course and session without assuming the semester', () => {
+    const { r, p, rows } = schedule()
+    for (const i of [0, 1, 2]) {
+      const actual = i === 0 ? rows[2] : i === 1 ? { ...rows[1], session: '2019/20' } : rows[2]
+      matchSource(r, source(i + 1, 'CS41' + i + ' 2021-2022.pdf', body(actual)), {
+        via: 'Teamwork Graph',
+      })
+    }
+    const [a, b, c] = coverage(r, can, p)[0].items
+    expect(a.options[0].duplicateOf?.id).toBe('att3')
+    expect(b.options[0].reason).toContain('2019/20')
+    expect(c.options[0].result).toBe('match')
+    p.timetables[0].rows.push({ ...rows[3], semester: 'Second' })
+    r.checks = structure(r, p, false)
+    matchSource(r, source(4, 'CS413 2021-2022.pdf', 'unidentified'), { via: 'Confluence' })
+    expect(r.checks[0].items.every((i) => !i.options.length)).toBe(true)
+  })
   it('compares the content of thirty papers and recognises one reused paper and one wrong session', () => {
     const { r, p, rows } = papers()
     const [ch] = coverage(r, can, p)

@@ -211,10 +211,10 @@ export function Overview({ tasks = [], banner }: { tasks?: Attention[]; banner?:
       ? unit(b.changed, 'requirement') + ' to recheck'
       : b.eligible
         ? 'All requirements approved'
-        : b.waiting
-          ? unit(b.waiting, 'requirement') + ' ready to review'
-          : b.gaps
-            ? unit(b.gaps, 'gap')
+        : b.gaps
+          ? unit(b.gaps, 'gap')
+          : b.waiting
+            ? unit(b.waiting, 'requirement') + ' ready to review'
             : b.open
               ? unit(b.open, 'open request')
               : hint(b)

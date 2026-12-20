@@ -7,10 +7,9 @@ import {
   Landmark,
   Plus,
   Search,
-  Undo2,
   X,
 } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { Member } from '../shared/access'
 import { applicable, subjectsFor } from '../shared/applicable'
 import { ensure } from '../shared/errors'
@@ -282,27 +281,29 @@ export function Checks({
           </Btn>
         </div>
       )}
-      {ed.rules.map((r) => (
-        <div key={r.id} className="qa-reviewline">
-          <label className="qa-choice qa-flex">
-            <input
-              type="checkbox"
-              aria-label={r.title}
-              checked={chosen.includes(r.id)}
-              onChange={(e) => set(flip(chosen, r.id, e.target.checked))}
-            />
-            <Pair title={r.title} sub={r.proof} />
-          </label>
-          <Btn
-            className="qa-refbtn"
-            aria-label={'Source for ' + r.title + ', ' + r.clause}
-            onClick={() => open(r)}
-          >
-            {r.clause}
-            <ChevronRight />
-          </Btn>
-        </div>
-      ))}
+      <div className="ky-choices">
+        {ed.rules.map((r) => (
+          <div key={r.id} className="qa-reviewline">
+            <label className="qa-choice qa-flex">
+              <input
+                type="checkbox"
+                aria-label={r.title}
+                checked={chosen.includes(r.id)}
+                onChange={(e) => set(flip(chosen, r.id, e.target.checked))}
+              />
+              <Pair title={r.title} sub={r.proof === r.title ? undefined : r.proof} />
+            </label>
+            <Btn
+              className="qa-refbtn"
+              aria-label={'Source for ' + r.title + ', ' + r.clause}
+              onClick={() => open(r)}
+            >
+              {r.clause}
+              <ChevronRight />
+            </Btn>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -346,7 +347,7 @@ export function Excluded({
         </ul>
       </details>
       {chosen.length ? (
-        <Field label="Why are these items outside the review?">
+        <Field label="Why are you running a partial review?">
           <textarea
             rows={2}
             value={reason}
@@ -359,9 +360,6 @@ export function Excluded({
       ) : (
         <Note tone="qa-issue">Select at least one requirement.</Note>
       )}
-      <Btn className="qa-lean" onClick={() => set(ed.rules.map((r) => r.id))}>
-        <Undo2 /> Include all requirements
-      </Btn>
     </section>
   )
 }
@@ -546,6 +544,10 @@ function Confirm({
   const [verified, verify] = useState(false)
   const [reason, change] = useState('')
   const [show, open] = useState<Rule>()
+  const start = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    start.current?.scrollIntoView({ block: 'start' })
+  }, [])
   const subject = data.subjects.find((s) => s.id === programme)
   const owner =
     data.members.find((m) => m.id === subject?.owner && m.roles.includes('lead'))?.id ||
@@ -568,7 +570,7 @@ function Confirm({
     )
   return (
     <Screen>
-      <div className="qa-path">
+      <div className="qa-path ky-step-start" ref={start}>
         <Back onClick={exit}>New review</Back>
         <Badge>
           <BookOpen />
@@ -603,7 +605,11 @@ function Confirm({
       />
       <Feedback error={error} pending={pending} />
       <Footer>
-        <span className="qa-micro">Confluence and Jira · Teamwork Graph</span>
+        <span className="qa-micro">
+          {chosen.some((k) => ed.rules.find((r) => r.id === k)?.method === 'exam')
+            ? plan.examSessions.join(' · ')
+            : ''}
+        </span>
         <Next
           icon={Search}
           disabled={!chosen.length || pending || (!!(ed.cohort || ed.track) && !verified)}
@@ -843,7 +849,7 @@ function Choose({ data }: { data: Output<'reviewChoices'> }) {
             </Btn>
           }
         >
-          Source documents
+          Standard
         </Section>
         <div className="qa-stdtitle">
           <Pair
@@ -859,7 +865,10 @@ function Choose({ data }: { data: Output<'reviewChoices'> }) {
             }
           />
         </div>
-        <Docs ed={ed} open={view} />
+        <details className="ky-detail">
+          <summary>{unit(ed.sources.length, 'document')}</summary>
+          <Docs ed={ed} open={view} />
+        </details>
       </section>
       <Feedback error={link.error} pending={link.pending} />
       <Feedback error={lookup.error}>

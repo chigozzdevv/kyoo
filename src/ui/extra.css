@@ -8,6 +8,12 @@ body{margin-left:var(--ky-frame-left,0px);width:var(--ky-frame-width,auto)}
 #qa-desk .ky-tick input { flex:none; margin:2px 0 0 }
 #qa-desk .ky-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:16px;align-items:end }
 #qa-desk .ky-stack {display:flex;flex-direction:column;gap:16px}
+#qa-desk .ky-choices{max-height:228px;overflow:auto;border-block:1px solid var(--qa-hair);padding-right:8px;scroll-padding-block:6px}
+#qa-desk .ky-choices .qa-reviewline>.qa-choice{padding-block:9px}
+#qa-desk .ky-choices .qa-reviewline{min-height:46px}
+#qa-desk .ky-step-start{scroll-margin-top:94px}
+#qa-desk .qa-standards:has(.ky-step-start){gap:18px}
+#qa-desk .qa-standards:has(.ky-step-start) .qa-excluded textarea{min-height:60px}
 #qa-desk .ky-criteria {margin:0;padding-inline-start:20px;line-height:1.65;color:var(--qa-dim)}
 #qa-desk .ky-options {display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px}
 #qa-desk .ky-space {display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}

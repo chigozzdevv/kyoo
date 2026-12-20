@@ -64,6 +64,14 @@ export const nuc: Edition = {
       url: 'https://academicplanning.ui.edu.ng/sites/default/files/2026-02/CHECKLIST%20FOR%20ACCREDITATION%20EXERCISE.pdf',
       sha: '020f4e97042e9cee34d2a8e3bc63d76a3c4d3a4da5e4d73b5c44a0b4215a346b',
     },
+    {
+      id: 'computing',
+      name: 'Core Curriculum and Minimum Academic Standards · Computing',
+      edition: 'Computing CCMAS 2023',
+      published: '2023',
+      retrieved: '2026-12-20',
+      url: 'https://www.nuc.edu.ng/wp-content/uploads/2026/03/Computing-CCMAS-2023-FINAL.pdf',
+    },
   ],
   rules: [
     {
@@ -257,5 +265,26 @@ export const nuc: Edition = {
         'Document whether graduate tracking or supervised industrial training is the applicable route.',
     },
     checklist(21, 'Budget allocations', 'Verify the budget assigned to the unit being assessed.'),
+    {
+      ...ssf,
+      source: 'computing',
+      id: 'siwes',
+      title: 'Industrial training in Computing',
+      clause: 'Computing CCMAS · SIWES rating and assessment',
+      location: 23,
+      applies: 'Computing degrees subject to the Computing CCMAS',
+      disciplines: ['Computing'],
+      definition:
+        'Reconcile at least six credit units and the recommended minimum of 24 weeks with the placement record. Review how the logbook, report and seminar are assessed.',
+      proof: 'Approved industrial placement and assessment record',
+      method: 'curriculum',
+      checks: [
+        'Six or more credit units',
+        'Checked duration against the 24-week guidance',
+        'Logbook, report and seminar assessed',
+      ],
+      mapping: 'SSF · Industrial training',
+      exception: 'Document an earlier cohort governed by another approved curriculum standard.',
+    },
   ],
 }

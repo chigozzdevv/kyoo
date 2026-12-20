@@ -1,6 +1,16 @@
 import { z } from 'zod'
 import { account, line, numeric } from './access'
 import type { AccountProof, Proof } from './source'
+export const disciplines = [
+  'Computing',
+  'Computer science',
+  'Cybersecurity',
+  'AI and machine learning',
+  'Engineering',
+  'Mechanical engineering',
+  'Other',
+] as const
+export type Discipline = (typeof disciplines)[number]
 export const details = z.strictObject({
   code: line.max(60),
   name: line,
@@ -13,6 +23,7 @@ export const details = z.strictObject({
   exams: account.optional(),
   owner: account.optional(),
   graduated: z.enum(['Yes', 'No', 'Unknown']),
+  disciplines: z.array(z.enum(disciplines)).max(7).optional(),
   anchor: numeric.optional(),
   asset: numeric.optional(),
 })

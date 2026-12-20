@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { key, line } from './access'
+import { disciplines } from './directory'
 import type { AccountProof, Proof } from './source'
 export const tests = [
   'document',
@@ -32,6 +33,10 @@ export const rule = z.strictObject({
   location: z.number().int().positive().optional(),
   quote: z.string().trim().max(1500).optional(),
   internal: z.boolean().optional(),
+  disciplines: z.array(z.enum(disciplines)).max(7).optional(),
+  course: z.enum(['all', 'final', 'core']).optional(),
+  impact: z.string().max(60).optional(),
+  policy: z.strictObject({ category: line, minimum: z.number().positive().max(500) }).optional(),
   delivery: z.enum(['scan', 'form', 'visit', 'copies', 'index']).optional(),
 })
 export type Rule = z.infer<typeof rule>
@@ -64,6 +69,12 @@ export type Edition = {
   effective?: string
   approver?: AccountProof
   prior?: string
+  track?: 'CAC' | 'EAC'
+  cohort?: string
+  series?: string
+  changes?: string
+  use?: string
+  checkedBy?: string
   private?: boolean
   notes?: string
   reviewedAt?: number

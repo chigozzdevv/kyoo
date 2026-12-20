@@ -151,6 +151,7 @@ export type Review = {
   selected: string[]
   reason: string
   prior?: { id: string; version: number; reason: string }
+  fromDecision?: { id: string; version: number; due: string }
   replacedBy?: string
   checks: Check[]
   scan?: SearchState

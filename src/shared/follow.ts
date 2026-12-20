@@ -228,6 +228,7 @@ export type Outcome = When &
     report?: { text: string; due: string; filed?: Delivery & { document: Proof } }
   }
 export type Follow = {
+  cycles?: { due: string; id: string }[]
   visits: Visit[]
   reports: Report[]
   findings: Finding[]

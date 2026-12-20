@@ -48,6 +48,7 @@ export function migrate(
     profile: p && emptyProfile(p),
     owner: r.owner,
     prior,
+    fromDecision: r.fromDecision,
     edition: next,
     plan: changedCycle
       ? { ...plan, cycle, milestones: [], confirmed: false }

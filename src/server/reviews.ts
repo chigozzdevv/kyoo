@@ -22,8 +22,9 @@ import {
 } from '../shared/review'
 import { ref, revKey } from '../shared/source'
 import { catalogue, editionFor, mayReadEdition, requireEdition, sourcesOf } from './catalogue'
-import { type Active, active, type Context, empty, endpoint, mutation } from './context'
+import { type Active, active, type Context, endpoint, mutation } from './context'
 import { type Access, card, coverage, publicScan, references } from './coverage'
+import { linkCycle, nextObligation, sameAuthority } from './cycles'
 import { noWorkOn, openReview, stamp, unfinished } from './decisions'
 import { contacts, directory, programme } from './directory'
 import {
@@ -155,23 +156,51 @@ const choice = {
   programme: key.optional(),
 }
 const selected = { selected: z.array(key).min(1).max(500), reason: z.string().trim().max(3000) }
+const cycleRef = z.strictObject({ id: key, version: z.number().int().positive() })
+async function previousCase(c: Active, from: z.infer<typeof cycleRef>) {
+  permit(c.roles.includes('lead'))
+  const row = await loadReview(c, from.id)
+  ensure(
+    row.version === from.version,
+    'The decision or its follow-up has changed. Reopen the outcome before planning the next cycle.',
+    'changed',
+  )
+  const due = nextObligation(row.data)
+  const letter = row.data.follow?.outcome?.source.proof
+  ensure(letter, 'Confirm the decision letter before planning another review.')
+  const can = await present(c, [...sourcesOf(row.data.edition), letter], true)
+  permit(mayReadEdition(row.data.edition, can) && can(letter).record)
+  return { row, due }
+}
 export const reviewMethods = {
-  reviewChoices: endpoint(empty, async (ctx) => {
+  reviewChoices: endpoint(z.strictObject({ from: cycleRef.optional() }), async (ctx, p) => {
     const c = academicUser(ctx)
+    const previous = p.from ? await previousCase(c, p.from) : undefined
+    const parent = previous?.row.data
     const [all, subjects] = await Promise.all([catalogue(c), directory(c)])
     return {
-      editions: all.filter((e) => e.status === 'approved'),
-      subjects: subjects.map(({ id, version, data }) => ({
-        id,
-        version,
-        name: data.name,
-        code: data.code,
-        disciplines: data.disciplines,
-        campus: data.campus,
-        level: data.level,
-        owner: data.owner,
-      })),
-      campus: c.cfg.campus,
+      previous: previous && {
+        id: previous.row.id,
+        version: previous.row.version,
+        due: previous.due,
+        cycle: previous.row.data.plan.cycle,
+      },
+      editions: all.filter(
+        (e) => e.status === 'approved' && (!parent || sameAuthority(parent.edition, e)),
+      ),
+      subjects: subjects
+        .filter((s) => !parent || parent.programme === s.id)
+        .map(({ id, version, data }) => ({
+          id,
+          version,
+          name: data.name,
+          code: data.code,
+          disciplines: data.disciplines,
+          campus: data.campus,
+          level: data.level,
+          owner: data.owner,
+        })),
+      campus: parent?.campus ?? c.cfg.campus,
       members: contacts(c),
       sessions: c.cfg.sessions.map((x) => x.name),
     }
@@ -181,15 +210,34 @@ export const reviewMethods = {
     const { q, existing } = await lookupDraft(c, p)
     return {
       existing: existing?.data.replacedBy || existing?.id,
+      linkable:
+        existing &&
+        !existing.data.replacedBy &&
+        !existing.data.filed &&
+        !existing.data.prior &&
+        !existing.data.fromDecision
+          ? existing.version
+          : undefined,
       programmeVersion: q?.version,
       graduated: q?.data.graduated,
       terms: await permittedTerms(c, q?.data),
     }
   }),
+  linkReviewCycle: endpoint(
+    z.strictObject({ from: cycleRef, to: cycleRef, op: z.uuid() }),
+    async (ctx, p) => {
+      const c = active(ctx, 'lead')
+      const { row } = await previousCase(c, p.from)
+      const target = await modify(c, p.to)
+      await linkCycle(c.store, row, target, p.op)
+      return { id: target.id }
+    },
+  ),
   startReview: endpoint(
     z.strictObject({
       ...choice,
       ...selected,
+      from: cycleRef.optional(),
       plan: planning,
       verified: z.boolean().optional(),
       programmeVersion: z.number().int().positive().optional(),
@@ -198,7 +246,15 @@ export const reviewMethods = {
     async (ctx, p) => {
       const c = active(ctx, 'lead')
       const { q, edition, id, existing } = await lookupDraft(c, { ...p, cycle: p.plan.cycle })
-      if (existing) return { id: existing.data.replacedBy || existing.id, existing: true }
+      if (existing) {
+        ensure(
+          !p.from || existing.data.fromDecision?.id === p.from.id,
+          'A review has already started. Reopen the decision and choose whether to link it.',
+          'changed',
+        )
+        return { id: existing.data.replacedBy || existing.id, existing: true }
+      }
+      const parent = p.from ? await previousCase(c, p.from) : undefined
       validateScope(edition, p.selected, p.reason)
       ensure(
         !(edition.cohort || edition.track) || p.verified,
@@ -238,6 +294,10 @@ export const reviewMethods = {
       ]
       requireFresh(await present(c, refs), refs)
       r.scan = startSearch(c, r, q?.data)
+      if (parent) {
+        await linkCycle(c.store, parent.row, { id, version: 0, data: r }, p.op)
+        return { id, existing: false }
+      }
       try {
         await c.store.append('review', id, 0, 'Started review', p.op, r)
       } catch (e) {
@@ -267,6 +327,7 @@ export const reviewMethods = {
         selected: r.selected,
         reason: r.reason,
         prior: r.prior,
+        fromDecision: r.fromDecision && { id: r.fromDecision.id },
         filed: r.filed,
         replacedBy: r.replacedBy,
       }

@@ -1,10 +1,10 @@
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { formattedCell } from '../forms/calculate'
 import type { Box, Question, Sheet } from '../forms/schema'
 import type { Entry, PacketInfo } from '../shared/submission'
 import { answerText } from './answers'
 import { AnswerTable, displayRows } from './answerTable'
-import { call, Loading, useLoad } from './client'
+import { call, Loading, type Output, useLoad } from './client'
 import { readPacket } from './packet'
 import { Btn } from './parts'
 import { Download, Pdf } from './pdf'
@@ -147,9 +147,8 @@ export function Questionnaire({ p, s }: { p: PacketInfo; s: Sheet }) {
     p.id + '/' + p.version + '/' + s.id,
   )
   if (!state.data) return <Loading state={state} label="Opening the original questionnaire…" />
-  const { paragraphs, table, notes } = state.data
   return (
-    <article className="fx-paper ky-word">
+    <WordPage s={s} content={state.data}>
       {p.blank && (
         <Download
           proof={p.blank}
@@ -157,6 +156,23 @@ export function Questionnaire({ p, s }: { p: PacketInfo; s: Sheet }) {
           label="Original questionnaire"
         />
       )}
+    </WordPage>
+  )
+}
+
+export function WordPage({
+  s,
+  content,
+  children,
+}: {
+  s: Sheet
+  content: Output<'blankQuestionnaire'>
+  children?: ReactNode
+}) {
+  const { paragraphs, table, notes } = content
+  return (
+    <article className="fx-paper ky-word">
+      {children}
       {paragraphs.map((text, i) => (
         <p key={s.id + '-p-' + String(i)}>{text}</p>
       ))}

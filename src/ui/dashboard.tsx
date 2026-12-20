@@ -640,12 +640,30 @@ export function Summary({
   )
 }
 export function HistoryPage({ r }: { r: ReviewView }) {
+  const { auth } = useDesk()
   const [rows, set] = useState(r.history)
   const { error, pending, run } = useAction()
   const base = reviewPath(r.status.id)
   return (
     <ReviewPage back={<Back to={base}>{r.status.name}</Back>}>
-      <Title sub={description(r.status)}>Versions</Title>
+      <Title
+        sub={description(r.status)}
+        action={
+          writable(r) && canPlan(auth.roles) ? (
+            <Btn to={base + '/revise'}>Linked revision</Btn>
+          ) : null
+        }
+      >
+        Versions
+      </Title>
+      {r.status.newer && <Card title="Current review" to={reviewPath(r.status.newer)} />}
+      {r.checks.some((c) => c.rule.method === 'calendar') && (
+        <Card
+          title="Shared academic calendars"
+          sub="Source versions and affected reviews"
+          to={base + '/calendars'}
+        />
+      )}
       {r.header.prior && (
         <Card
           title="Earlier review"

@@ -28,6 +28,7 @@ import {
   reviewPath,
 } from '../shared/review'
 import { baseRef, labelAt, type RecordInfo, type Ref, revKey } from '../shared/source'
+import { CalendarUses } from './calendars'
 import { call, Feedback, Loading, useAction, useDesk, useLoad } from './client'
 import { HistoryPage, ReviewPage, Status, Summary, touch, who, writable } from './dashboard'
 import { paper } from './illustration'
@@ -51,6 +52,7 @@ import {
 import { ChangePlan, flip, type ReviewView, RuleSheet, unit } from './planning'
 import { download, Inspect, Lookup, Memo, Selected } from './records'
 
+import { Revise } from './revision'
 export type Context = {
   r: ReviewView
   c: PresentedCheck
@@ -453,7 +455,10 @@ function Requirement(props: Context) {
           {c.rule.method === 'calendar' && (
             <Note icon={Layers}>
               The university calendars are shared across programmes. Each session needs a distinct
-              approved calendar.
+              approved calendar.{' '}
+              <Btn className="qa-lean" to={root + '/calendars'}>
+                Shared calendars
+              </Btn>
             </Note>
           )}
           <FileRows items={c.items} base={base} />
@@ -1071,6 +1076,8 @@ export function Checklist() {
   if (!state.data) return <Loading state={state} label="Checking source access…" />
   const r = state.data,
     base = reviewPath(id)
+  if (screen === 'revise' && canPlan(auth.roles) && writable(r)) return <Revise r={r} />
+  if (screen === 'calendars') return <CalendarUses r={r} reload={state.retry} />
   if (screen === 'versions' && !past) return <HistoryPage r={r} />
   if (screen === 'scope' && canPlan(auth.roles) && writable(r)) return <ChangePlan r={r} />
   const [rule, view, target] = path.slice(past ? 4 : 2)

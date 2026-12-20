@@ -1,9 +1,11 @@
 import Resolver from '@forge/resolver'
 import { programmes } from './server/directory'
 import { investigations } from './server/investigation'
+import { migrationMethods } from './server/migrate'
 import { replies } from './server/replies'
 import { requestMethods } from './server/requests'
 import { reviewMethods } from './server/reviews'
+import { sharedCalendarMethods } from './server/sharedCalendar'
 import { sourceMethods } from './server/sources'
 import { standardMethods } from './server/standards'
 import { taskMethods } from './server/tasks'
@@ -13,6 +15,7 @@ export { garbage, upgrade } from './server/database'
 
 const methods = {
   ...workspace,
+  ...migrationMethods,
   ...standardMethods,
   ...requestMethods,
   ...replies,
@@ -20,6 +23,7 @@ const methods = {
   ...investigations,
   ...reviewMethods,
   ...sourceMethods,
+  ...sharedCalendarMethods,
   ...programmes,
 }
 export type Methods = typeof methods

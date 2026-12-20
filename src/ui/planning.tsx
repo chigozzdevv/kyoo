@@ -164,12 +164,14 @@ export function Docs({ ed, open }: { ed: Edition; open: (id: string) => void }) 
   )
 }
 export function DocumentDetail({
+  templatePath,
   ed,
   id,
   back,
   done,
 }: {
   ed: Edition
+  templatePath?: string
   id: string
   back: string
   done: () => void
@@ -197,6 +199,11 @@ export function DocumentDetail({
         {s.url && (
           <Btn className="qa-lean" onClick={() => void external(s.url as string)}>
             Open source <ArrowUpRight />
+          </Btn>
+        )}
+        {templatePath && (
+          <Btn className="qa-lean" to={templatePath}>
+            <BookOpen /> Review template
           </Btn>
         )}
         {s.proof && (

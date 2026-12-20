@@ -9,7 +9,7 @@ import {
   Pencil,
   UploadCloud,
 } from 'lucide-react'
-import { useState } from 'react'
+import { lazy, useState } from 'react'
 import { academic, canPlan } from '../shared/access'
 import { compare, editionDelta } from '../shared/changes'
 import { reviewPath } from '../shared/review'
@@ -36,6 +36,7 @@ import { Docs, DocumentDetail, RuleSheet, ShellTitle } from './planning'
 import { Inspect, Lookup, Upload, uuid } from './records'
 import { StandardEditor } from './standardEditor'
 
+const TemplateSource = lazy(() => import('./templateSource'))
 export const standardPath = (id: string) => 'standards/' + id
 const draftPath = (id: string) => standardPath(id) + '/draft'
 type Index = Output<'standardList'>
@@ -46,6 +47,7 @@ export function Standards() {
   const id = path[1],
     mode = path[2]
   const manage = auth.roles.some((r) => ['lead', 'reviewer'].includes(r))
+  if (id && mode === 'template' && academic(auth.roles)) return <TemplateSource id={id} />
   if (id === 'changes') return <MonitorScreen />
   if (id === 'add' && manage) return <ImportStandard prior={mode} />
   if (id && mode === 'draft' && manage) return <StandardEditor id={id} />
@@ -345,7 +347,13 @@ function EditionDetail({
   if (source)
     return (
       <Screen>
-        <DocumentDetail ed={ed} id={source} done={() => view(undefined)} back={ed.code} />
+        <DocumentDetail
+          templatePath={data.templateSource === source ? base + '/template' : undefined}
+          ed={ed}
+          id={source}
+          done={() => view(undefined)}
+          back={ed.code}
+        />
       </Screen>
     )
   const current = ed.rev === latest

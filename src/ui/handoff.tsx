@@ -34,7 +34,15 @@ const letter = (p: PacketInfo) =>
     officerName(p)
 const eligible = (p: PacketInfo, id: string) =>
   !!(p.sign && !p.review.submitted && !p.blocked.length && p.guide?.officer === id)
-export function Export({ p, files }: { p: PacketInfo; files: Enclosure[] }) {
+export function Export({
+  p,
+  files,
+  reload,
+}: {
+  p: PacketInfo
+  files: Enclosure[]
+  reload: () => void
+}) {
   const { run, pending, error } = useAction()
   const [progress, update] = useState('')
   const [choice, choose] = useState('')
@@ -132,7 +140,11 @@ export function Export({ p, files }: { p: PacketInfo; files: Enclosure[] }) {
           {progress}
         </span>
       )}
-      <Feedback error={error} pending={pending && !progress} />
+      <Feedback error={error} pending={pending && !progress}>
+        <Btn className="qa-lean" onClick={reload}>
+          Refresh submission
+        </Btn>
+      </Feedback>
     </div>
   )
 }
@@ -221,7 +233,7 @@ function Mail({ p, files, reload }: { p: PacketInfo; files: Enclosure[]; reload:
             Open the draft in the institution’s email client. Check the recipient and all
             attachments before sending.
           </Note>
-          <Export p={p} files={files} />
+          <Export p={p} reload={reload} files={files} />
         </>
       )}
     </>
@@ -278,7 +290,7 @@ export function HandoffView({ p, reload }: Flow) {
                   ? 'Sign in with the university’s account. Check every upload and save the confirmation after submission.'
                   : 'Deliver the approved copy through the confirmed channel. Keep the dated receipt and reference.'}
               </Note>
-              <Export p={p} files={state.data} />
+              <Export p={p} reload={reload} files={state.data} />
               {portal && (
                 <Btn onClick={() => void external(g.destination)}>Open submission portal</Btn>
               )}
@@ -307,7 +319,7 @@ export function RecordReceipt({ p, reload }: Flow) {
   const [proof, set] = useState<RecordInfo>()
   const [confirmed, agree] = useState(false)
   const release = useProtect(!!(date || reference || observed || proof || confirmed))
-  const { pending, error, run } = useAction()
+  const { pending, error, run, warn } = useAction()
   const can = eligible(p, auth.actor.id) && auth.roles.includes('officer')
   return (
     <>
@@ -326,7 +338,7 @@ export function RecordReceipt({ p, reload }: Flow) {
         <>
           <Direction p={p} />
           <Group title="Confirmation">
-            <div className="ky-stack">
+            <div className="ky-stack" onChange={() => warn('')}>
               <Tick checked={alreadySent} set={existing}>
                 I already filed these exact documents outside Kyoo.
               </Tick>
@@ -361,7 +373,11 @@ export function RecordReceipt({ p, reload }: Flow) {
                 <Upload
                   label="Upload confirmation"
                   accept=".pdf,.txt,.eml,.png,.jpg,.jpeg"
-                  onSelect={set}
+                  onSelect={(next) => {
+                    warn('')
+                    agree(false)
+                    set(next)
+                  }}
                 />
               )}
               <Memo

@@ -10,6 +10,7 @@ import {
   askForRecord,
   checkClosure,
   proposeWork,
+  requireSameAssignment,
   respond,
   sendBack,
   validateResponse,
@@ -442,6 +443,53 @@ describe('supporting documents and corrective work', () => {
       next.sources,
     )
     expect(r.checks).toEqual(before.checks)
+  })
+  it('lets two departments work on different findings without losing a response', () => {
+    const { r } = schedule()
+    r.filed = { id: 'review', at: 100 }
+    const a = askForRecord(r, 'review', request, lead, 'one', 'first')
+    a.phase = 'open'
+    a.jira = job
+    const seen = structuredClone(r)
+    const b = askForRecord(r, 'review', request, lead, 'two', 'second')
+    b.phase = 'open'
+    b.jira = { ...job, id: '112', key: 'PROJECT-11' }
+    respond(r, b, b.items[0], contributor, source(70, 'Second', 'Inventory'), '')
+    a.lastSync = 200
+    expect(() => requireSameAssignment(seen, r, a.id)).not.toThrow()
+    expect(() => requireSameAssignment(seen, r, b.id)).toThrow(/assignment/)
+    expect(() => requireSameAssignment(seen, r, 'unknown')).toThrow()
+    respond(r, a, a.items[0], contributor, source(71, 'First', 'Correction'), '')
+    expect(r.work.map((w) => w.rounds.length)).toEqual([1, 1])
+    expect(() => requireSameAssignment(seen, r, a.id)).toThrow(/responses/)
+  })
+  it('blocks changed assignments, timetables, sources, ownership and withdrawals', () => {
+    const { r, p } = schedule()
+    const item = r.checks[0].items[0]
+    const w = proposeWork(
+      r,
+      'review',
+      { ...request, check: 'exam', items: [item.id] },
+      lead.actor,
+      'one',
+      can,
+      p,
+    )
+    for (const patch of [
+      { assigned: 'other' },
+      { due: '2027-09-11' },
+      { note: 'new evidence' },
+      { phase: 'withdrawn' },
+    ]) {
+      const next = structuredClone(r)
+      Object.assign(next.work[0], patch)
+      expect(() => requireSameAssignment(r, next, w.id)).toThrow()
+    }
+    const changed = structuredClone(r)
+    changed.checks[0].items[0].title = 'Changed request'
+    expect(() => requireSameAssignment(r, changed, w.id)).toThrow()
+    expect(() => requireSameAssignment(r, { ...r, owner: 'new' }, w.id)).toThrow()
+    expect(() => requireSameAssignment(r, { ...r, programmeVersion: 8 }, w.id)).toThrow()
   })
   it('allows only corrective work on a filed version and preserves approved evidence', () => {
     const { r } = schedule()

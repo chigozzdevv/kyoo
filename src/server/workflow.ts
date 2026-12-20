@@ -125,6 +125,41 @@ export function openWork(r: Review, w: Work) {
     ensure(r.filed, 'Only a filed review can receive a follow-up response.')
   else openReview(r)
 }
+// A review shares one journal across many departments. Compare only the dependencies
+// of this assignment before accepting an older contributor view on the latest row.
+// Decisions and handoff still require the exact review revision.
+export function requireSameAssignment(before: Review, current: Review, id: string) {
+  const dependencies = (r: Review) => {
+    const work = r.work.find((x) => x.id === id)
+    if (!work) return
+    const finding =
+      work.extra?.purpose === 'finding'
+        ? r.follow?.findings.find((x) => x.id === work.extra?.target)
+        : undefined
+    return JSON.stringify({
+      work: { ...work, lastSync: undefined },
+      finding,
+      name: r.name,
+      owner: r.owner,
+      campus: r.campus,
+      programme: r.programme,
+      profile: r.profile,
+      programmeVersion: r.programmeVersion,
+      plan: r.plan,
+      edition: r.edition,
+      selected: r.selected,
+      replacedBy: r.replacedBy,
+      filed: r.filed,
+      check: work.extra ? undefined : r.checks.find((x) => x.id === work.check),
+    })
+  }
+  const previous = dependencies(before)
+  ensure(
+    previous && previous === dependencies(current),
+    'The assignment, requested evidence or responses changed. Reopen the request to check the current details.',
+    'changed',
+  )
+}
 export function workCheck(r: Review, w: Work) {
   return w.extra ? { check: w.extra.check, rule: undefined } : checkFor(r, w.check)
 }

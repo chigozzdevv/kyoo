@@ -3,7 +3,7 @@ import { requireJira } from '../integrations/jira'
 import { newPrivatePage } from '../integrations/setup'
 import { readSource, verifyCurrent, writeFile } from '../integrations/sources'
 import { key } from '../shared/access'
-import { changed, ensure, permit } from '../shared/errors'
+import { ensure, permit } from '../shared/errors'
 import { distinct, type Work } from '../shared/review'
 import { type Proof, ref, revKey } from '../shared/source'
 import { note } from '../shared/work'
@@ -19,7 +19,14 @@ import { type Draft, privateDraft, target } from './tasks'
 import { extract } from './text'
 import { offerings } from './timetable'
 import { Transfer } from './transfer'
-import { correctable, openWork, respond, validateResponse, workFor } from './workflow'
+import {
+  correctable,
+  openWork,
+  requireSameAssignment,
+  respond,
+  validateResponse,
+  workFor,
+} from './workflow'
 
 const draftVersion = z.number().int().nonnegative()
 const base = { ...target, version: mutation.version, item: key }
@@ -32,11 +39,10 @@ async function loadAssigned(c: Active, p: { id: string; version: number; work: s
   openWork(r, w)
   ensure(w.phase === 'open' && w.jira, 'This request is no longer open for responses.', 'changed')
   await requireJira(c, p.id, w)
-  ensure(
-    p.version === row.version,
-    'This request changed. Refresh to check the current responses.',
-    'changed',
-  )
+  if (row.version !== p.version) {
+    const original = await loadReview(c, p.id, p.version)
+    requireSameAssignment(original.data, r, w.id)
+  }
   return { row, r, w }
 }
 const draftFor = (c: Active, w: Work) =>
@@ -62,7 +68,7 @@ async function storeDraft(
 export const replies = {
   responseFile: endpoint(upload.extend(base), async (ctx, p) => {
     const c = active(ctx, 'contributor'),
-      { r, w } = await loadAssigned(c, p)
+      { row, r, w } = await loadAssigned(c, p)
     const space = c.cfg.responseSpace
     ensure(
       space,
@@ -102,7 +108,8 @@ export const replies = {
         ? last.proof
         : undefined
     await requireJira(c, p.id, w)
-    ensure((await loadReview(c, p.id)).version === p.version, changed, 'changed')
+    const current = await loadReview(c, p.id)
+    if (current.version !== row.version) requireSameAssignment(r, current.data, w.id)
     const saved = await writeFile(
       c,
       destination.id,
@@ -179,7 +186,16 @@ export const replies = {
         respond(r, w, id, c, s, p.note)
         proofs.push(proof)
       }
-      await Promise.all([requireJira(c, row.id, w), verifyCurrent(c, proofs)])
+      const [latestDraft] = await Promise.all([
+        draftFor(c, w),
+        requireJira(c, row.id, w),
+        verifyCurrent(c, proofs),
+      ])
+      ensure(
+        latestDraft?.version === draft.version,
+        'Check your latest draft before sending.',
+        'changed',
+      )
       w.lastSync = Date.now()
       const sent = await commitReview(c, row, 'Received department response', p.op)
       const rest = { ...draft.data.chosen }

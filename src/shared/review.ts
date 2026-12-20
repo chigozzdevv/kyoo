@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { account, key, line } from './access'
 import type { Offering, Programme } from './directory'
+import type { Follow } from './follow'
 import { type AccountProof, type Proof, type RecordInfo, type Ref, ref, revKey } from './source'
 import type { Edition, Rule } from './standards'
 
@@ -155,6 +156,7 @@ export type Review = {
   scan?: SearchState
   work: Work[]
   filed?: { id: string; at: number }
+  follow?: Follow
   corrections?: AccountProof[]
 }
 export type Checkpoint =

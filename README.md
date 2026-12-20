@@ -1,37 +1,69 @@
 # Kyoo
 
-Kyoo helps university teams prepare for accreditation in Confluence and Jira. Academic Planning defines a review and its scope. Reviewers check the expected records against the original documents. Departments supply corrections in response to specific requests.
+Kyoo helps Academic Planning teams run accreditation reviews in Confluence and Jira. It follows each requirement from the edition that introduced it to the evidence a reviewer accepted, the copy an officer filed and the next review date.
 
-## Development
+Suppose a department supplies thirty exam papers. The approved timetable calls for thirty, but one file is a duplicate and another belongs to last year. Kyoo identifies the two missing papers, puts them in one Jira request and lets the department fix either one first. Reviewers can inspect the original, return a replacement with a reason and approve the exact revision that resolves each gap.
 
-Use Node.js from `.nvmrc` and npm. A clean checkout can run the tests and build without access to a university site.
+## Run a review
+
+1. In **Programmes**, confirm the programme, courses, teaching periods, approved timetable and responsible people. For a university-wide review, use the institution as the subject.
+2. In **Standards**, check the issuer, edition and effective dates. A private import stays in draft until a reviewer checks its clauses. Open reviews keep their original edition unless a reviewer explicitly adopts a change.
+3. From **Overview**, select **New review**. Check the scope and run discovery. Open **Checklists** to see what was expected, which records qualify and what remains unverified. An internal subset is marked partial and cannot be filed.
+4. Use **Requests** to send related gaps to the same owner, inspect replacements and record decisions. Closing Jira work does not approve evidence.
+5. In **Submissions**, freeze the approved sources, complete the applicable fields and inspect the export. The designated officer handles external signing and delivery, then records the confirmation. Track inspections, findings, responses, the official decision and the next review on that same record.
+
+The [verification guide](docs/verification.md) covers what was exercised in development, what to retest on another site and how to recover interrupted work.
+
+## Build locally
+
+Use Node.js from [`.nvmrc`](.nvmrc) and npm. A clean checkout can run the checks and produce both bundles without a connected site.
 
 ```sh
 npm ci
 npm run check
 ```
 
-The build reads `forge.yml` and creates a local `manifest.yml`. It preserves an existing Forge registration. For an existing app on another computer, set `KYOO_APP_ID` to its complete Forge app ARI before the first build. The registration, personal settings and development records stay outside Git.
+This runs Biome, Vitest, TypeScript, Vite and the server build. Use `npm test` for the smaller feedback loop. The app runs inside Forge with the current user's product permissions. There is no local demo account or preloaded university.
 
-## Connect an isolated development site
+## Connect a development site
 
-1. Use a dedicated Atlassian development site with Confluence and Jira. Check the CLI account and developer space before registering or deploying.
-2. Install the Atlassian CLI locally with `npm run tools`. Sign in with `npm run forge -- login`. Use `npm run forge -- register` only for a new app, then check the resulting registration in the generated manifest.
-3. Run `npm run build`, then `npm run forge -- deploy -e development`. Install the same app on both products on that site. Start with Confluence, then connect Jira.
-4. In Kyoo, open **University settings**. Select the approved sources, restricted evidence home, department response space, Jira project and work type. Confirm permissions and assign named roles.
-5. Register a programme and its approved timetable, or start a university-wide review using an applicable edition. Each review keeps the edition it started with.
+Start with a dedicated development site and verify the active Atlassian account and developer space. The build generates `manifest.yml` from [`forge.yml`](forge.yml), preserving an existing local registration. To work on an existing app from a fresh checkout, set `KYOO_APP_ID` to the complete app ARI before building. Keep the generated manifest, credentials, exports and university files outside version control.
+
+```sh
+npm run tools
+npm run forge -- login
+npm run forge -- whoami
+```
+
+Only for a **new** app, run `npm run forge -- register` and select its developer space. Check the generated app ID before deploying. Set `SITE` to the development site hostname, without a scheme or path. Review the requested scopes when prompted.
+
+```sh
+npm run build
+npm run forge -- deploy -e development
+npm run forge -- install -e development -s "$SITE" -p Confluence
+npm run forge -- install -e development -s "$SITE" -p Jira
+npm run forge -- install list
+```
+
+Connect Jira to the same Confluence installation. For an existing installation that needs new scopes, review the changes and use the CLI's upgrade option. Never register an existing project again to fix a missing connection.
+
+Open **Kyoo → University settings** as an administrator. Confirm the university name, time zone, academic sessions, allowed spaces, restricted evidence home, department response space, Jira project, work type and closing transition. Assign the minimum roles required and test access with an ordinary contributor. Check the connections before saving. A fresh installation has no academic records.
+
+## What is supported
+
+- The version-specific form mappings are the NUC undergraduate Self-Study Form for August 2025 and the ABET undergraduate CAC and EAC questionnaires for 2027–28. Verify the original template, applicability and handoff instructions for the intended cycle. Other standards can support readiness checks or an approved evidence index. A missing official mapping blocks official form output.
+- Confluence holds governed originals, revisions and restricted uploads. Jira holds assignments, dates and task links. Teamwork Graph supplies leads that Kyoo checks against source access. Forge SQL stores installation-scoped decisions, dependencies, versions and operation history.
+- Optional [Forge AI](https://developer.atlassian.com/platform/forge/runtime-reference/forge-llms-api-pricing/) is disabled by default. Claude Sonnet 5.5 can propose checks or draft cited text after explicit confirmation. Calls are billable. Kyoo enforces a cumulative US$5 model budget per installation at the listed token rates, with at most 16 attempts per UTC day. Manual review remains available.
+- External signing, delivery and accreditor decisions stay with the responsible people. A draft email, downloaded archive or portal preview cannot close a submission.
 
 ## Code map
 
 | Location | Responsibility |
 | --- | --- |
-| `src/ui` | React Custom UI, navigation and document inspection |
-| `src/shared` | Typed inputs and view models shared by the resolver and UI |
-| `src/server` | Role checks, evidence rules, decisions and revision history |
-| `src/integrations` | Permission-aware access to Confluence, Teamwork Graph and Jira |
-| `src/standards` | Published criteria and evidence mappings |
-| `tests` | Regression checks for permissions, persistence, discovery and decisions |
-
-Forge SQL stores a revision history scoped to the installation. Originals stay in their source systems. New department files go to restricted Confluence pages. Jira holds task metadata and a link to Kyoo. A completed Jira task cannot grant academic approval.
-
-Development verification uses an isolated site. Verify each university’s applicable editions, permissions, evidence, submission instructions and officers before using a package for an actual filing.
+| [`src/ui`](src/ui) | React Custom UI, navigation and document reader |
+| [`src/shared`](src/shared) | Typed inputs, permissions and view models |
+| [`src/standards`](src/standards) | Reviewed issuer editions and requirements |
+| [`src/forms`](src/forms) | Field mappings, citations, calculations and validation |
+| [`src/server`](src/server) | Resolvers, evidence matching, revisions, approvals, jobs and exports |
+| [`src/integrations`](src/integrations) | Confluence, Teamwork Graph, Jira and optional Assets access |
+| [`tests`](tests) | Regression tests for the review lifecycle and failure cases |

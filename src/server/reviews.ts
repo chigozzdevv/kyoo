@@ -123,6 +123,12 @@ export async function lookupDraft(
   p: { edition: string; revision: number; programme?: string; campus: string; cycle: string },
 ) {
   const edition = await editionFor(c, p.edition, p.revision)
+  if (edition.private)
+    ensure(
+      (await c.store.require('edition', p.edition)).version === p.revision,
+      'This standard has a newer version. Refresh and check the latest edition.',
+      'changed',
+    )
   ensure(lookup(p.cycle) && lookup(p.campus), 'Enter a campus and cycle.')
   if (edition.cycle)
     ensure(lookup(edition.cycle) === lookup(p.cycle), 'Choose the cycle for the selected edition.')

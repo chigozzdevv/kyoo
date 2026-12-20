@@ -7,6 +7,9 @@ app:
     jira:
       required: false
 modules:
+  llm:
+    - key: standards-llm
+      model: [claude]
   confluence:globalPage:
     - key: kyoo-planning
       title: Kyoo

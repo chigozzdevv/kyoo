@@ -5,6 +5,7 @@ import { replies } from './server/replies'
 import { requestMethods } from './server/requests'
 import { reviewMethods } from './server/reviews'
 import { sourceMethods } from './server/sources'
+import { standardMethods } from './server/standards'
 import { taskMethods } from './server/tasks'
 import { workspace } from './server/workspace'
 
@@ -12,6 +13,7 @@ export { garbage, upgrade } from './server/database'
 
 const methods = {
   ...workspace,
+  ...standardMethods,
   ...requestMethods,
   ...replies,
   ...taskMethods,

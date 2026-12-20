@@ -235,6 +235,20 @@ export function Checks({
 }) {
   return (
     <div className="qa-checkedit">
+      {ed.rules.length > 1 && (
+        <div className="ky-options">
+          <Btn
+            className="qa-lean"
+            disabled={chosen.length === ed.rules.length}
+            onClick={() => set(ed.rules.map((r) => r.id))}
+          >
+            Select all
+          </Btn>
+          <Btn className="qa-lean" disabled={!chosen.length} onClick={() => set([])}>
+            Clear selection
+          </Btn>
+        </div>
+      )}
       {ed.rules.map((r) => (
         <div key={r.id} className="qa-reviewline">
           <label className="qa-choice qa-flex">
@@ -599,7 +613,8 @@ function Choose({ data }: { data: Output<'reviewChoices'> }) {
       ed && cycle && campus && (programme || institution)
         ? call('reviewExists', { edition: ed.id, revision: ed.rev, programme, campus, cycle })
         : Promise.resolve(undefined),
-    [ed?.id, programme, campus, cycle].join('|'),
+    [ed?.id, ed?.rev, programme, campus, cycle].join('|'),
+    ed?.cycle ? 0 : 350,
   )
   const cancel = preselected ? 'programmes/' + preselected : 'overview'
   if (!ed)

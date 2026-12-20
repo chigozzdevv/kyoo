@@ -398,10 +398,16 @@ export function Progress({ r, reload }: { r: ReviewView; reload: () => void }) {
               Run a search with your own source permissions to see the coverage.
             </p>
           )}
+          {s?.mine && (
+            <p className="qa-hint">
+              {unit(s.processed, 'record')} processed. A record found in several searches is read
+              once.
+            </p>
+          )}
           {s?.coverage.map((x) => (
             <p className="qa-hint" key={[x.source, x.issue, x.failed].join('-')}>
-              {x.source} · {x.count} · {new Date(x.at).toLocaleTimeString()}{' '}
-              {x.issue && ' · ' + x.issue}
+              {x.source} · {x.count} {x.issue ? 'affected' : x.count === 1 ? 'result' : 'results'} ·{' '}
+              {new Date(x.at).toLocaleTimeString()} {x.issue && ' · ' + x.issue}
             </p>
           ))}
           {s?.unchecked ? (
@@ -519,7 +525,7 @@ export function Summary({
     >
       <Title
         action={s.partial ? <Badge tone="warn">Partial review</Badge> : null}
-        sub={description(s) + ' · ' + heading}
+        sub={description(s) + ' · ' + (active ? 'Checking evidence' : heading)}
       >
         {s.name}
       </Title>

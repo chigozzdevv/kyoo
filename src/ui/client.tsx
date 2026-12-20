@@ -47,7 +47,7 @@ export function useDesk() {
   if (!desk) throw new Error('Missing Kyoo context')
   return desk
 }
-export function useLoad<T>(load: () => Promise<T>, source: string) {
+export function useLoad<T>(load: () => Promise<T>, source: string, delay = 0) {
   const [state, set] = useState<{ key: string; data?: T; error?: string }>()
   const [n, again] = useState(0)
   const key = n + '|' + source
@@ -56,18 +56,22 @@ export function useLoad<T>(load: () => Promise<T>, source: string) {
   useEffect(() => {
     let live = true
     set({ key })
-    ref
-      .current()
-      .then((data) => {
-        if (live) set({ key, data })
-      })
-      .catch((e) => {
-        if (live) set({ key, error: message(e) })
-      })
+    const start = () =>
+      ref
+        .current()
+        .then((data) => {
+          if (live) set({ key, data })
+        })
+        .catch((e) => {
+          if (live) set({ key, error: message(e) })
+        })
+    const timer = delay ? window.setTimeout(() => void start(), delay) : undefined
+    if (!delay) void start()
     return () => {
       live = false
+      if (timer) window.clearTimeout(timer)
     }
-  }, [key])
+  }, [key, delay])
   const current = state?.key === key ? state : undefined
   const retry = useCallback(() => again((x) => x + 1), [])
   return { ...current, retry }

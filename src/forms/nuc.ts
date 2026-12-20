@@ -28,7 +28,12 @@ function add(page: number, clause: string, title: string, fields: Question[], re
   })
 }
 const b = (x: number, y: number, w: number, h = 16): Box => [x, y, w, h]
-const grid = (x: number[], y: number[], serial?: Grid['serial'], indices?: number[]): Grid => ({
+const grid = (
+  x: number[],
+  y: number[],
+  serial?: Grid['serial'],
+  indices?: (number | number[])[],
+): Grid => ({
   x,
   y,
   serial,
@@ -220,9 +225,9 @@ add(11, 'A · 5.2', 'Updating curricula', [
   ),
 ])
 add(12, 'A · 6.1–6.6', 'Central library', [
-  q('librarian', 'Head of the central library', 'text', { box: b(399, 228, 139) }),
-  q('librarianRole', 'Designation', 'text', { box: b(197, 250, 338) }),
-  q('librarianGrade', 'Salary grade', 'text', { box: b(237, 273, 297) }),
+  q('librarian', 'Head of the central library', 'text', { box: b(437, 228, 101) }),
+  q('librarianRole', 'Designation', 'text', { box: b(218, 250, 317) }),
+  q('librarianGrade', 'Salary grade', 'text', { box: b(258, 273, 276) }),
   q('libraryArea', 'Usable area in m²', 'number', { box: b(251, 296, 282) }),
   q('libraryStudents', 'Students served', 'count', { box: b(265, 321, 268) }),
   q('seats', 'Seating capacity', 'count', { box: b(202, 343, 330) }),
@@ -465,7 +470,7 @@ add(
   'Academic content',
   [
     file('prospectus', 'Complete current prospectus', { source: ['curriculum'] }),
-    { ...programme, box: b(235, 137, 309, 20) },
+    { ...programme, box: b(255, 137, 289, 20) },
     note('objectives', 'Programme philosophy and objectives', 'Use the approved prospectus.', {
       box: b(108, 204, 429, 266),
       source: ['curriculum'],
@@ -563,7 +568,21 @@ add(39, 'B · Table 6c', 'Student workload', [
       ...hours,
       calc('Weekly load', 'sum', [6, 7, 8], 'Lecture, tutorial and practical hours per week'),
     ],
-    { continuation: true, by: [0, 2, 3], depends: ['courses'], source: ['timetable'] },
+    {
+      continuation: true,
+      by: [0, 2, 3],
+      depends: ['courses'],
+      grid: grid([248, 311, 410, 495, 552, 612, 670, 733], [188, 263, 353, 443], undefined, [
+        [2, 3, 0],
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+      ]),
+      source: ['timetable'],
+    },
   ),
 ])
 const designations = [
@@ -656,7 +675,17 @@ add(42, 'B · Table 7c', 'Teaching staff profiles', [
         'One lecture hour for three laboratory or clinical hours',
       ),
     ],
-    { depends: ['teaching', 'courses'], source: ['staff'], continuation: true },
+    {
+      depends: ['teaching', 'courses'],
+      source: ['staff'],
+      continuation: true,
+      grid: grid(
+        [98, 126, 185, 291, 326, 440, 562, 610, 695, 773],
+        [260, 312, 364, 416, 468],
+        'printed',
+        [0, [1, 2], 3, [4, 5, 6], 7, 8, 12, 11],
+      ),
+    },
   ),
 ])
 const training = (id: string, title: string, start: number, n: number) =>
@@ -699,7 +728,19 @@ add(44, 'B · Staff tables 8a and 8b', 'Technical and administrative staff', [
       col('Professional membership', 'text', true),
       'Duties and teaching',
     ],
-    { na: true, source: ['ug-15'], continuation: true },
+    {
+      na: true,
+      source: ['ug-15'],
+      continuation: true,
+      grid: grid([63, 98, 182, 239, 310, 421, 522, 593], [237, 268, 283, 298], 'printed', [
+        0,
+        1,
+        2,
+        [3, 4],
+        [5, 6],
+        7,
+      ]),
+    },
   ),
   table(
     'administrative',
@@ -713,7 +754,19 @@ add(44, 'B · Staff tables 8a and 8b', 'Technical and administrative staff', [
       'Post-qualification experience',
       col('Remarks', 'text', true),
     ],
-    { na: true, source: ['ug-15'], continuation: true },
+    {
+      na: true,
+      source: ['ug-15'],
+      continuation: true,
+      grid: grid([44, 80, 164, 221, 326, 408, 506, 568], [535, 566, 596, 626], 'printed', [
+        0,
+        1,
+        [2, 3],
+        4,
+        5,
+        6,
+      ]),
+    },
   ),
 ])
 add(45, 'B · Table 7d (non-teaching)', 'Non-teaching staff development', [
@@ -739,6 +792,12 @@ add(46, 'B · Table 7e', 'Staff workload', [
     {
       depends: ['teaching', 'courses'],
       by: [0, 1, 3, 4],
+      grid: grid(
+        [63, 137, 234, 297, 396, 477, 531, 585, 650, 738],
+        [202, 232, 262, 293],
+        undefined,
+        [[2, 0], [3, 4], 5, 6, 7, 8, 9, 10, 11],
+      ),
       source: ['timetable'],
       continuation: true,
     },

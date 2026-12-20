@@ -22,7 +22,7 @@ export type Grid = {
   y: number[]
   serial?: 'printed' | 'new'
   skip?: number
-  indices?: number[]
+  indices?: (number | number[])[]
 }
 export type Location = { box?: Box; grid?: Grid; ticks?: Box[]; continuation?: boolean }
 export type Question = Location & {

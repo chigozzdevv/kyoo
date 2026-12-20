@@ -3,6 +3,7 @@ import { ensure, permit } from '../shared/errors'
 import {
   accepted,
   type Check,
+  canApproveTogether,
   type Expected,
   type ItemDecision,
   isActive,
@@ -62,9 +63,6 @@ export function guardMatch(r: Review, check: Check, item: Expected, proof: Pick<
   )
 }
 export const manualChecks = (rule: Rule) => rule.checks
-export function canApproveTogether(rule: Rule) {
-  return ['calendar', 'exam'].includes(rule.method) && rule.checks.length === 0
-}
 export function acceptEvidence(
   r: Review,
   id: string,
@@ -131,7 +129,8 @@ export function acceptEvidence(
     )
     if (batch)
       ensure(
-        d.matches[0] === state.ready &&
+        item.kind === rule.method &&
+          d.matches[0] === state.ready &&
           !state.denied &&
           !state.work &&
           state.status === 'For review',
@@ -165,7 +164,7 @@ export function acceptEvidence(
       guardMatch(r, check, item, m.proof)
       if (m.result === 'question' || state.status === 'Needs checking' || checks.length)
         ensure(
-          !batch && d.reason.trim().length >= 8,
+          d.reason.trim().length >= 8 && (!batch || m.result === 'match'),
           'Record how you resolved the question and where you verified it in the original.',
         )
       selected.push(m.proof)

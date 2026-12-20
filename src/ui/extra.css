@@ -52,3 +52,6 @@
 #qa-desk .ky-batchrow {padding-block:12px;border-bottom:1px solid var(--qa-hair)}
 #qa-desk .ky-batchrow .qa-micro {white-space:pre-wrap;overflow-wrap:anywhere}
 #qa-desk button.qa-sourcepick {text-align:left;width:100%}
+
+#qa-desk .ky-batch-confirm{flex:1 0 100%;min-width:0;border:0;padding:6px 0 16px;margin:0}
+#qa-desk .ky-batch-confirm textarea{min-height:70px}

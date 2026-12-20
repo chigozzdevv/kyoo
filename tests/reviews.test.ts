@@ -13,7 +13,7 @@ import {
   withdrawWork,
 } from '../src/server/workflow'
 import { type DirectoryRow, details, type Offering } from '../src/shared/directory'
-import { type Expected, pickDecision, type Review } from '../src/shared/review'
+import { batchRows, type Expected, pickDecision, type Review } from '../src/shared/review'
 import { baseRef, type Ref, revKey, type SourceData, type Viewable } from '../src/shared/source'
 import { stage } from '../src/shared/work'
 import { nuc } from '../src/standards/nuc'
@@ -343,4 +343,48 @@ describe('Request lifecycle on real evidence decisions', () => {
     expect(w.withdrawn?.actor).toBe(lead.actor)
     expect(coverage(r, can, p)[0].count).toBe(0)
   })
+})
+
+it('requires a decision for every selected private calendar and denies stale batch entries', () => {
+  const { r, p } = schedule()
+  const calendar = nuc.rules.find((x) => x.method === 'calendar')
+  if (!calendar) throw Error('Expected a calendar rule')
+  const checks = ['Confirmed session', 'Verified approval']
+  const rule = { ...calendar, id: 'term-plan', source: 'original', checks }
+  r.edition = { ...nuc, rules: [rule] }
+  r.selected = [rule.id]
+  r.plan.calendarSessions = years
+  r.checks = structure(r, p)
+  for (const [i, s] of years.entries())
+    matchSource(
+      r,
+      source(
+        201 + i,
+        'Calendar.txt',
+        'Approved academic calendar ' + s + '. First semester teaching dates.',
+      ),
+      { via: 'Confluence' },
+    )
+  const [current] = coverage(r, can, p)
+  expect(batchRows(current)).toHaveLength(3)
+  const picks = batchRows(current).map(pickDecision)
+  const approve = (d: typeof picks, access = can) =>
+    acceptEvidence(structuredClone(r), rule.id, d, reviewer, true, access, p)
+  expect(() => approve(picks)).toThrow(/Confirm every/)
+  const complete = picks.map((d, i) => ({
+    ...d,
+    checks,
+    reason: 'First paragraph confirms semester dates for ' + years[i],
+  }))
+  expect(() => approve(complete.map((d, i) => (i === 2 ? { ...d, reason: '' } : d)))).toThrow(
+    /Record how/,
+  )
+  expect(() =>
+    approve(complete.map((d, i) => (i === 1 ? { ...d, checks: checks.slice(1) } : d))),
+  ).toThrow(/Confirm every/)
+  const stale = (x: Ref) => ({ ...can(x), stale: x.id === 'att202' })
+  expect(batchRows(coverage(r, stale, p)[0])).toHaveLength(2)
+  expect(() => approve(complete, stale)).toThrow()
+  expect(approve(complete)).toHaveLength(3)
+  expect(batchRows({ ...current, rule: { ...rule, method: 'document' } })).toHaveLength(0)
 })

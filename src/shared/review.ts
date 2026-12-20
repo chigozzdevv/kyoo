@@ -239,6 +239,23 @@ export const decision = z.strictObject({
   checks: z.array(line).max(100),
   reason: z.string().trim().max(3000),
 })
+export const canApproveTogether = (rule: Rule) =>
+  rule.method === 'calendar' || rule.method === 'exam'
+export function batchRows(check: PresentedCheck, period?: string) {
+  if (!canApproveTogether(check.rule) || check.reason || check.approved || check.exception)
+    return []
+  return check.items
+    .filter(
+      (i) =>
+        i.kind === check.rule.method &&
+        i.ready &&
+        !i.work &&
+        !i.denied &&
+        i.status === 'For review' &&
+        (!period || i.period === period),
+    )
+    .slice(0, 250)
+}
 export const pickDecision = (item: PresentedItem): ItemDecision => ({
   id: item.id,
   matches: item.ready ? [item.ready] : [],

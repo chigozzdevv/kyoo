@@ -17,6 +17,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { canPlan, today } from '../shared/access'
 import {
+  batchRows,
   description,
   isGap,
   type PresentedCheck,
@@ -491,8 +492,10 @@ export function Summary({
       ? s.count + ' of ' + unit(s.selected, 'requirement') + ' approved'
       : good + ' of ' + unit(n, 'file') + ' matched in Confluence and Jira'
   const planned = canPlan(auth.roles) && writable(r) && !archived
-  const short = r.checks.find((c) => c.items.some((i) => i.ready))
-  const progress = short?.items.filter((i) => i.ready && !i.denied).length || 0
+  const short = auth.roles.includes('reviewer')
+    ? r.checks.find((c) => batchRows(c).length > 1)
+    : undefined
+  const progress = short ? batchRows(short).length : 0
   const completed = s.count === s.selected && s.count > 0
   const route = archived ? base + '/versions/' + s.version : base
   const active = r.scan && !r.scan.completed && !r.scan.paused

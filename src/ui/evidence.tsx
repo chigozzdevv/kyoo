@@ -17,6 +17,7 @@ import { canPlan, today } from '../shared/access'
 import { creditAreas, creditColumns, creditGuidance } from '../shared/credits'
 import { ensure } from '../shared/errors'
 import {
+  batchRows,
   distinct,
   isAccepted,
   isGap,
@@ -175,7 +176,9 @@ export function FileRows({
             <Pair
               title={i.kind === 'calendar' ? i.period : i.title}
               sub={[
-                i.course?.code || i.period || (i.options[0] ? labelAt(i.options[0].proof) : ''),
+                i.kind === 'calendar'
+                  ? firstOption(i)?.record.title
+                  : i.course?.code || i.period || (i.options[0] ? labelAt(i.options[0].proof) : ''),
                 issues ? gapDescription(i) : '',
               ]
                 .filter(Boolean)
@@ -280,7 +283,7 @@ function RequirementActions({ r, c, readOnly, base, reload }: Context) {
     (w) => w.check === c.id && ['creating', 'open', 'closing'].includes(w.phase),
   )
   const gaps = c.items.filter(needsSource)
-  const matches = c.items.filter((i) => i.ready && !i.denied)
+  const matches = batchRows(c)
   const n = c.items.length
   const type = c.rule.method === 'exam' ? 'paper' : 'file'
   const role = c.rule.method === 'exam' ? r.exams : r.head
@@ -330,15 +333,12 @@ function RequirementActions({ r, c, readOnly, base, reload }: Context) {
           </Next>
         </Footer>
       )}
-      {matches.length > 0 &&
-        reviewing &&
-        ['exam', 'calendar'].includes(c.rule.method) &&
-        !c.rule.checks.length && (
-          <Footer extra>
-            <span className="qa-hint">{unit(matches.length, type)} ready to check</span>
-            <Next to={base + '/batch'}>Review {unit(matches.length, 'match', 'matches')}</Next>
-          </Footer>
-        )}
+      {matches.length > 0 && reviewing && (
+        <Footer extra>
+          <span className="qa-hint">{unit(matches.length, type)} ready to check</span>
+          <Next to={base + '/batch'}>Review {unit(matches.length, 'match', 'matches')}</Next>
+        </Footer>
+      )}
       {n > 0 && n === c.count && !c.reason && !request && reviewing && (
         <Footer extra>
           <span className="qa-hint">{unit(n, type)} accepted</span>
@@ -476,7 +476,7 @@ function Semester(props: Context & { period: string }) {
     .filter((i) => i.period === period)
     .sort((a, b) => Number(isGap(b.status)) - Number(isGap(a.status)))
   const [show, inspect] = useState(false)
-  const papers = items.filter((i) => i.ready)
+  const papers = batchRows(props.c, period)
   const sources = distinct(items.flatMap((i) => (i.basis ? [revKey(i.basis)] : [])))
   const n = items.filter((i) => isGap(i.status)).length
   const index = distinct(c.items.filter((i) => i.course).map((i) => i.period)).indexOf(period)
@@ -977,14 +977,23 @@ function RecordView(props: Context & { i: PresentedItem }) {
 function Batch({ r, c, base, readOnly, period }: Context & { period?: string }) {
   const { go, notify, auth } = useDesk()
   const { run, pending, error } = useAction()
-  const rows = c.items
-    .filter((i) => i.ready && !i.work && !i.denied && (!period || i.period === period))
-    .slice(0, 250)
+  const rows = batchRows(c, period)
+  const [findings, change] = useState<Record<string, { checks: string[]; reason: string }>>({})
+  const manual = c.rule.checks.length > 0
+  const choice = (i: PresentedItem) => ({ ...pickDecision(i), ...findings[i.id] })
+  const edit = (id: string, delta: Partial<{ checks: string[]; reason: string }>) =>
+    change((prev) => ({ ...prev, [id]: { ...(prev[id] ?? { checks: [], reason: '' }), ...delta } }))
   const [ids, pick] = useState(rows.map((i) => i.id))
   const [show, open] = useState<Ref>()
   const papers = c.rule.method === 'exam'
   const available = rows.filter((i) => ids.includes(i.id))
   const subsets = distinct(rows.map((i) => i.period))
+  const unresolved = manual
+    ? available.filter((i) => {
+        const d = choice(i)
+        return d.reason.trim().length < 8 || !c.rule.checks.every((x) => d.checks.includes(x))
+      })
+    : []
   return (
     <ReviewPage>
       <Back to={base}>{papers ? 'All semesters' : c.rule.title}</Back>
@@ -1020,14 +1029,29 @@ function Batch({ r, c, base, readOnly, period }: Context & { period?: string }) 
                     m && (
                       <div key={i.id} className="ky-batch">
                         <Tick
+                          disabled={pending}
                           checked={ids.includes(i.id)}
                           set={(yes) => pick(flip(ids, i.id, yes))}
                         >
-                          {i.course?.code || i.title}
+                          {i.course?.code || (i.kind === 'calendar' ? i.period : i.title)}
                         </Tick>
                         <Btn className="qa-lean" onClick={() => open(m.proof)}>
                           {m.record.title} · {labelAt(m.proof)}
                         </Btn>
+                        {manual && ids.includes(i.id) && (
+                          <fieldset disabled={pending} className="ky-batch-confirm">
+                            <legend className="qa-micro">
+                              {i.course?.code || i.period} · Confirm this version
+                            </legend>
+                            <Manual
+                              checks={c.rule.checks}
+                              chosen={choice(i).checks}
+                              set={(checks) => edit(i.id, { checks })}
+                              reason={choice(i).reason}
+                              note={(reason) => edit(i.id, { reason })}
+                            />
+                          </fieldset>
+                        )}
                       </div>
                     )
                   )
@@ -1040,19 +1064,25 @@ function Batch({ r, c, base, readOnly, period }: Context & { period?: string }) 
         <Note>There are no current matches available for batch approval.</Note>
       )}
       {show && <Inspect key={revKey(show)} source={show} history close={() => open(undefined)} />}
+      {!!unresolved.length && (
+        <Note>
+          Confirm every check and cite your findings for each selected version.{' '}
+          {unit(unresolved.length, 'record')} remaining.
+        </Note>
+      )}
       <Feedback error={error} pending={pending} />
       <Footer>
         <span className="qa-hint">{c.count} already approved</span>
         {auth.roles.includes('reviewer') && !readOnly && available.length > 0 ? (
           <Next
             icon={Check}
-            disabled={pending}
+            disabled={pending || !!unresolved.length}
             onClick={() =>
               void run(async () => {
                 await call('decideEvidence', {
                   ...touch(r),
                   check: c.id,
-                  picks: available.map(pickDecision),
+                  picks: available.map(choice),
                 })
                 go(base)
                 notify(unit(available.length, 'version') + ' approved.')

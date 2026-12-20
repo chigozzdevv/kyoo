@@ -1,0 +1,65 @@
+app:
+  runtime:
+    name: nodejs24.x
+  compatibility:
+    confluence:
+      required: true
+    jira:
+      required: false
+modules:
+  confluence:globalPage:
+    - key: kyoo-planning
+      title: Kyoo
+      route: accreditation
+      icon: resource:workspace;kyoo.svg
+      resource: workspace
+      resolver:
+        function: resolver
+  jira:globalPage:
+    - key: kyoo-jira
+      title: Kyoo
+      layout: blank
+      icon: resource:workspace;kyoo.svg
+      resource: workspace
+      resolver:
+        function: resolver
+  sql:
+    - key: kyoo-sql
+      engine: mysql
+  function:
+    - key: resolver
+      handler: bundle.handler
+    - key: upgrade
+      handler: bundle.upgrade
+  trigger:
+    - key: install-kyoo
+      function: upgrade
+      events:
+        - avi:forge:installed:app
+        - avi:forge:upgraded:app
+resources:
+  - key: workspace
+    path: static/workspace
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-user
+    - read:jira-work
+    - write:jira-work
+    - read:confluence-content.all
+    - read:confluence-space.summary
+    - read:confluence-user
+    - read:confluence-props
+    - search:confluence
+    - read:page:confluence
+    - read:space:confluence
+    - read:attachment:confluence
+    - write:page:confluence
+    - write:confluence-content
+    - write:confluence-file
+    - read:graph:page:confluence
+    - read:graph:issue:jira
+    - read:graph:user:atlassian
+  content:
+    styles:
+      - unsafe-inline

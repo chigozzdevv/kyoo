@@ -101,8 +101,10 @@ function EnterDecision(props: Case) {
       </Group>
       <div
         className="ky-stack"
-        onChange={() => {
+        onChange={(event) => {
           edit(true)
+          if ((event.target as HTMLElement).closest('[data-decision-confirmation]') === null)
+            tick(false)
           reset()
         }}
       >
@@ -166,9 +168,11 @@ function EnterDecision(props: Case) {
           </>
         )}
         {monitor.fields}
-        <Tick checked={ok} set={tick}>
-          I verified the exact decision, conditions and required reports against the letter.
-        </Tick>
+        <div data-decision-confirmation="">
+          <Tick checked={ok} set={tick}>
+            I verified the exact decision, conditions and required reports against the letter.
+          </Tick>
+        </div>
       </div>
       {feedback}
       <Footer>
@@ -424,7 +428,15 @@ export function OutcomeScreen(props: Case) {
           [
             'Inspection',
             state.visits.length
-              ? state.visits.map((v) => date(scheduleOf(v).start)).join(', ')
+              ? state.visits
+                  .map((v) => {
+                    const plan = scheduleOf(v)
+                    return (
+                      (state.visits.length > 1 ? plan.mode + ' · ' + plan.panel + ' · ' : '') +
+                      date(plan.start)
+                    )
+                  })
+                  .join(' / ')
               : 'No inspection required',
           ],
           ['Follow-up', sent ? unit(sent, 'response') + ' recorded' : 'None requested'],

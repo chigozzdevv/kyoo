@@ -270,6 +270,7 @@ function VisitSummary(props: Page) {
   const person = d.hosts.find((x) => x.id === plan.host)
   const history = link + '/history'
   const files = link + '/evidence'
+  const [attending, setAttending] = useState<{ index: number; checked: boolean }>()
   const missing =
     plan.plan.filter((_, i) => !v.attendance[i]).length +
     plan.exhibits.filter((x) => !v.shown.some((s) => s.record === x.record)).length
@@ -355,9 +356,11 @@ function VisitSummary(props: Page) {
               <input
                 type="checkbox"
                 disabled={!can || pending || item.date > now}
-                checked={!!v.attendance[i]}
+                checked={pending && attending?.index === i ? attending.checked : !!v.attendance[i]}
+                aria-busy={pending && attending?.index === i}
                 onChange={(e) => {
                   const attended = e.target.checked
+                  setAttending({ index: i, checked: attended })
                   save(
                     () => ({ action: 'attend', visit: v.id, index: i, attended }),
                     link,

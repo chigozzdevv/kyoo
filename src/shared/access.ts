@@ -1,5 +1,7 @@
 import { z } from 'zod'
 export const dailyModelLimit = 16
+export const modelLimitUSD = 5
+export const modelHoldUSD = 0.2
 export const assistedReadingModel = { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5' } as const
 export const roleLabels = {
   lead: 'Academic Planning',

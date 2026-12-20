@@ -1,4 +1,4 @@
-import { chat } from '@forge/llm'
+import { chat, list, type Prompt } from '@forge/llm'
 import { verifyCurrent } from '../integrations/sources'
 import { assistedReadingModel } from '../shared/access'
 import { ensure } from '../shared/errors'
@@ -7,7 +7,13 @@ import type { Active } from './context'
 import { digest } from './journal'
 import { canAssist, type ModelPassage } from './modelInput'
 import { readModelObject } from './modelOutput'
-import { reserveModelCall } from './modelUsage'
+import {
+  maxOutputTokens,
+  recordModelUsage,
+  reserveModelCall,
+  withinHold,
+  withinTariff,
+} from './modelUsage'
 
 export const model = assistedReadingModel.id
 const safety =
@@ -36,15 +42,24 @@ export async function assist<T>(
   const cached = await c.store.get<unknown>('extraction', id)
   if (cached) return validate(cached.data)
   try {
-    if (!(await reserveModelCall(c.store, operation, kind, model))) return
-    const response = await chat({
+    const prompt: Prompt = {
       model,
-      max_completion_tokens: 3000,
+      max_completion_tokens: maxOutputTokens,
       messages: [
         { role: 'system', content: safety + ' ' + instruction },
         { role: 'user', content },
       ],
-    })
+    }
+    if (!withinHold(prompt)) return
+    const details = (await list()).models.find((item) => item.model === model)
+    if (!withinTariff(details)) {
+      console.warn('Kyoo could not verify the approved model rate', model)
+      return
+    }
+    if (!(await reserveModelCall(c.store, operation, kind, model))) return
+    const response = await chat(prompt)
+    const measured = await recordModelUsage(c.store, operation, response.usage).catch(() => false)
+    if (!measured) console.warn('Kyoo retained a model spending reservation', model)
     // Measure billed work without logging any prompt, response or record identifiers.
     console.info('Kyoo model tokens', model, {
       input: response.usage?.input_tokens,

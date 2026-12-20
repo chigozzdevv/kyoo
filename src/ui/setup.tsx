@@ -3,6 +3,8 @@ import { useMemo, useState } from 'react'
 import {
   assistedReadingModel,
   dailyModelLimit,
+  modelHoldUSD,
+  modelLimitUSD,
   type Person,
   type Role,
   roleLabels,
@@ -541,9 +543,14 @@ function Configure({ data: initial }: { data: Output<'setup'> }) {
           Allow approved records to be processed by Forge-hosted AI
         </Tick>
         <span className="qa-hint">
-          Atlassian bills for each request to {assistedReadingModel.name}. Kyoo limits this
-          installation to {dailyModelLimit} attempts per UTC day. Reading sources and entering
-          answers manually use no AI.{' '}
+          {assistedReadingModel.name} · {data.budget.today} of {dailyModelLimit} attempts today
+          (UTC). Kyoo limits this installation to ${modelLimitUSD} in cumulative model use at listed
+          rates. ${(Math.floor(data.budget.available * 100) / 100).toFixed(2)} available.
+          {data.budget.reserved > 0 && (
+            <> ${data.budget.reserved.toFixed(2)} reserved for pending or unmetered calls.</>
+          )}{' '}
+          Each paid request needs at least ${modelHoldUSD.toFixed(2)} available. Reading sources and
+          entering answers manually use no AI.{' '}
           <Btn
             className="qa-lean"
             onClick={() =>

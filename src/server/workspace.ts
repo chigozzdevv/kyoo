@@ -14,6 +14,7 @@ import { type Auth, account, key, numeric, settings } from '../shared/access'
 import { ensure } from '../shared/errors'
 import { contributorOnly } from './authority'
 import { administrator, empty, endpoint, mutation } from './context'
+import { modelBalance } from './modelUsage'
 
 export const workspace = {
   welcome: endpoint(empty, async (ctx): Promise<Auth> => {
@@ -34,8 +35,13 @@ export const workspace = {
   }),
   setup: endpoint(empty, async (ctx) => {
     await administrator(ctx)
-    const [sources, work] = await Promise.all([spaces(), projects()])
+    const [sources, work, budget] = await Promise.all([
+      spaces(),
+      projects(),
+      modelBalance(ctx.store),
+    ])
     return {
+      budget,
       settings: ctx.config?.data,
       version: ctx.config?.version ?? 0,
       spaces: sources,

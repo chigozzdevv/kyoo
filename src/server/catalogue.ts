@@ -1,5 +1,6 @@
-import { present } from '../integrations/sources'
+import { current, present } from '../integrations/sources'
 import { ensure } from '../shared/errors'
+import { refKey, sameRevision } from '../shared/source'
 import type { Edition } from '../shared/standards'
 import { abetEditions } from '../standards/abet'
 import { institutionalEditions } from '../standards/institutional'
@@ -11,6 +12,27 @@ export const builtins: Edition[] = [nuc, ...abetEditions, ...institutionalEditio
 export const sourcesOf = (e: Edition) => e.sources.flatMap((s) => (s.proof ? [s.proof] : []))
 export const mayReadEdition = (ed: Edition, can: Access) =>
   sourcesOf(ed).every((s) => can(s).record)
+// A failed collection lookup can hide the private edition even though the
+// actor still has direct access. Retry each required anchor with live ACLs.
+export async function requireEdition(c: Active, ed: Edition, can: Access): Promise<Access> {
+  if (mayReadEdition(ed, can)) return can
+  const restored = new Map<string, Awaited<ReturnType<typeof current>>>()
+  for (const ref of sourcesOf(ed)) {
+    if (!can(ref).record) {
+      const record = await current(c, ref)
+      ensure(
+        refKey(record.ref) === refKey(ref),
+        'Check permission on the original standard.',
+        'access',
+      )
+      restored.set(refKey(ref), record)
+    }
+  }
+  return (ref) => {
+    const record = restored.get(refKey(ref))
+    return record ? { record, stale: !sameRevision(record.ref, ref) } : can(ref)
+  }
+}
 export async function catalogue(c: Active) {
   const docs = await c.store.list<Edition>('edition', '', 200)
   const access = await present(

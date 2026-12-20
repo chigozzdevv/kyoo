@@ -6,6 +6,10 @@ export async function response(send: () => Promise<APIResponse>, service: string
     try {
       r = await send()
     } catch {
+      if (read && n < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 300 * 2 ** n))
+        continue
+      }
       throw new Problem(
         read
           ? `Could not connect to ${service}. Check the connection and retry.`

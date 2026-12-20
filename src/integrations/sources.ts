@@ -160,12 +160,17 @@ export async function present(c: Active, refs: Ref[], direct = false) {
       const files = rows.filter((r) => r.kind === 'file')
       const wanted = new Set(files.map((r) => r.id))
       let after: string | undefined
-      for (let i = 0; !direct && i < 10 && wanted.size; i++) {
-        const result = await attachments(c, p.id, after)
-        for (const item of result.results)
-          if (wanted.delete(item.ref.id)) available.set(refKey(item.ref), item)
-        after = result.more
-        if (!after) break
+      try {
+        for (let i = 0; !direct && i < 10 && wanted.size; i++) {
+          const result = await attachments(c, p.id, after)
+          for (const item of result.results)
+            if (wanted.delete(item.ref.id)) available.set(refKey(item.ref), item)
+          after = result.more
+          if (!after) break
+        }
+      } catch {
+        // Listing is an optimisation. Recheck each outstanding file as the user
+        // against its exact parent instead of failing the entire page.
       }
       // The Confluence collection can lag behind the attachment endpoint after a write.
       // Decisions use live per-attachment reads even when the list appears unchanged.

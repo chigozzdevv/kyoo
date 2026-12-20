@@ -21,7 +21,7 @@ import {
   type Work,
 } from '../shared/review'
 import { ref, revKey } from '../shared/source'
-import { catalogue, editionFor, mayReadEdition, sourcesOf } from './catalogue'
+import { catalogue, editionFor, mayReadEdition, requireEdition, sourcesOf } from './catalogue'
 import { type Active, active, type Context, empty, endpoint, mutation } from './context'
 import { type Access, card, coverage, publicScan, references } from './coverage'
 import { noWorkOn, openReview, stamp, unfinished } from './decisions'
@@ -48,7 +48,7 @@ export async function modify(c: Active, p: { id: string; version: number }, allo
   ensure(row.version === p.version, changed, 'changed')
   if (!allowFiled) openReview(row.data)
   const can = await present(c, sourcesOf(row.data.edition))
-  permit(mayReadEdition(row.data.edition, can))
+  await requireEdition(c, row.data.edition, can)
   return row
 }
 export async function commitReview(c: Active, row: Revision<Review>, action: string, op: string) {
@@ -77,8 +77,8 @@ export async function manyCards(c: Active, rows: Revision<Review>[]) {
 }
 export async function detail(c: Active, row: Revision<Review>) {
   const r = row.data
-  const [can, q] = await Promise.all([present(c, references(r)), linkedProgramme(c, r)])
-  permit(mayReadEdition(r.edition, can))
+  const [found, q] = await Promise.all([present(c, references(r)), linkedProgramme(c, r)])
+  const can = await requireEdition(c, r.edition, found)
   const checks = coverage(r, can, q?.data)
   const status = card(row, checks, can)
   return { can, checks, status, programme: q?.data }

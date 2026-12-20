@@ -133,12 +133,18 @@ export function Upload({
   done,
   accept,
   label = 'Upload a file',
+  compact = false,
+  onBusy,
+  alternative,
 }: {
   onSelect: Pick
   write?: Writer
   multiple?: boolean
   done?: () => void
   label?: string
+  compact?: boolean
+  onBusy?: (busy: boolean) => void
+  alternative?: ReactNode
   accept?: string
 }) {
   const [progress, update] = useState('')
@@ -170,7 +176,8 @@ export function Upload({
     }
   }
   async function send(files: File[]) {
-    if (!files.length) return
+    if (pending || !files.length) return
+    onBusy?.(true)
     await run(async () => {
       report([])
       let completed = 0,
@@ -200,13 +207,14 @@ export function Upload({
       update(completed - errors.length + ' of ' + completed + ' saved')
       done?.()
     })
+    onBusy?.(false)
   }
   return (
     <div className="ky-stack">
       <div className="ky-options">
         <label className="qa-b qa-linebtn ky-upload">
           <FileUp />
-          {label}
+          {compact ? 'Upload file' : label}
           <input
             type="file"
             disabled={pending || pasting || !!clipboard.length}
@@ -232,12 +240,19 @@ export function Upload({
             }}
           />
         </label>
-        <span role="status" className="qa-micro">
-          {progress || 'Up to 12 MB per file'}
-        </span>
+        {(!compact || progress) && (
+          <span role="status" className="qa-micro">
+            {progress || 'Up to 12 MB per file'}
+          </span>
+        )}
+        {!pasting && !clipboard.length && !pending && alternative}
         {!pasting && !clipboard.length && filter.includes('.txt') && (
           <Btn className="qa-lean" disabled={pending} onClick={() => setPasting(true)}>
-            {filter.includes('.csv') ? 'Paste text or CSV' : 'Paste confirmation text'}
+            {compact
+              ? 'Paste text'
+              : filter.includes('.csv')
+                ? 'Paste text or CSV'
+                : 'Paste confirmation text'}
           </Btn>
         )}
       </div>
@@ -701,15 +716,23 @@ export function Memo({
   value,
   set,
   limit = 3000,
+  disabled,
 }: {
   label: string
   value: string
   set: (v: string) => void
   limit?: number
+  disabled?: boolean
 }) {
   return (
     <Field label={label}>
-      <textarea rows={4} value={value} onChange={(e) => set(e.target.value)} maxLength={limit} />
+      <textarea
+        disabled={disabled}
+        rows={4}
+        value={value}
+        onChange={(e) => set(e.target.value)}
+        maxLength={limit}
+      />
     </Field>
   )
 }

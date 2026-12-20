@@ -44,7 +44,6 @@ import {
   Next,
   Note,
   Pair,
-  Select,
   Title,
   Who,
   Work,
@@ -73,13 +72,11 @@ const title = (d: Dossier) => {
     return (
       (d.items.some((i) => /duplicate|does not match/.test(i.need.reason))
         ? 'Replace '
-        : 'Provide ') + unit(d.info.total, 'exam paper')
+        : 'Provide ') + unit(d.items.filter((i) => i.ready).length, 'exam paper')
     )
   if (d.items.every((i) => i.need.kind === 'baseline'))
     return 'Provide the ' + d.items[0].need.title.toLowerCase()
-  return d.info.check === 'staff'
-    ? 'Provide a signed staff list'
-    : 'Provide evidence for ' + d.info.rule
+  return d.info.check === 'staff' ? 'Provide a signed staff list' : d.info.rule
 }
 const period = (d: Dossier) => {
   const all = distinct(d.items.map((i) => i.need.period).filter(Boolean))
@@ -565,9 +562,11 @@ function Reply({ data: d, reload }: Props) {
   const { auth, go, notify } = useDesk()
   const t = d.info
   const [note, edit] = useState(d.draftNote)
-  const [mode, choose] = useState<Record<string, string>>({})
+  const [search, find] = useState('')
+  const [uploading, upload] = useState(false)
   const [preview, show] = useState<Ref>()
-  const { run, error, pending } = useAction()
+  const { run, error, pending: saving } = useAction()
+  const pending = saving || uploading
   const prepared = d.items.filter((i) => i.ready && i.draft)
   const waiting = d.items.filter((i) => !i.ready)
   const release = useProtect(note !== d.draftNote || pending)
@@ -580,7 +579,7 @@ function Reply({ data: d, reload }: Props) {
         note,
         draftVersion: d.draftVersion,
       })
-      notify(result.question || 'Draft saved.')
+      if (result.question) notify(result.question)
       reload()
     })
   return (
@@ -592,17 +591,19 @@ function Reply({ data: d, reload }: Props) {
           {t.requestKey}
         </Badge>
       </div>
-      <Title sub={[t.name, period(d), due(t)].join(' · ')}>{title(d)}</Title>
+      <Title sub={[t.name, period(d), due(t)].join(' · ')}>
+        {t.status === 'Changes requested' ? 'Changes requested' : title(d)}
+      </Title>
       {d.note && <Note icon={MessageSquare}>{d.note}</Note>}
-      <div className="qa-block">
-        <h3>Department files</h3>
+      <fieldset className="qa-block ky-reply" disabled={pending}>
+        <legend className="ky-sr">Requested files</legend>
         {d.items
           .filter((i) => i.ready)
           .map((i) => {
             const id = i.need.id
             const feedback = i.rounds.at(-1)?.review?.reason
             const label = caption(i)
-            const active = mode[id] || ''
+            const searching = id === search || !d.upload
             return (
               <div key={id} className="qa-col qa-box">
                 <div className="qa-file-tile">
@@ -631,20 +632,6 @@ function Reply({ data: d, reload }: Props) {
                   </div>
                 ) : (
                   <>
-                    <div className="qa-label">
-                      <Select
-                        bare
-                        label={label}
-                        value={active}
-                        set={(v) => choose({ ...mode, [id]: v })}
-                        disabled={pending}
-                        choices={[
-                          { id: 'search', name: 'Choose a Confluence or Jira record' },
-                          ...(d.upload ? [{ id: 'upload', name: 'Upload a file' }] : []),
-                        ]}
-                        placeholder="Choose a file"
-                      />
-                    </div>
                     {i.draftChanged && (
                       <Note tone="qa-issue">
                         Confluence could not confirm your draft version. Check again before
@@ -654,16 +641,25 @@ function Reply({ data: d, reload }: Props) {
                         </Btn>
                       </Note>
                     )}
-                    {active === 'search' && (
-                      <Lookup
-                        upload={false}
-                        initial={i.need.code || i.need.title}
-                        onSelect={(f) => save(id, f)}
-                      />
-                    )}
-                    {active === 'upload' && (
+                    {searching ? (
+                      <>
+                        {d.upload && <Back onClick={() => find('')}>Upload instead</Back>}
+                        <Lookup
+                          upload={false}
+                          initial={i.need.code || i.need.title}
+                          onSelect={(f) => save(id, f)}
+                        />
+                      </>
+                    ) : (
                       <Upload
+                        compact
+                        onBusy={upload}
                         label={'Upload ' + (i.need.code || i.need.title)}
+                        alternative={
+                          <Btn className="qa-lean" onClick={() => find(id)}>
+                            Find existing file
+                          </Btn>
+                        }
                         onSelect={(f) => save(id, f)}
                         write={(p) =>
                           call('responseFile', { ...p, ...link(t), version: t.version, item: id })
@@ -675,7 +671,7 @@ function Reply({ data: d, reload }: Props) {
               </div>
             )
           })}
-      </div>
+      </fieldset>
       {preview && <Inspect source={preview} close={() => show(undefined)} />}
       {!d.upload && (
         <Note>
@@ -703,7 +699,13 @@ function Reply({ data: d, reload }: Props) {
       )}
       <details className="ky-detail" open={!!d.draftNote}>
         <summary>Add a note</summary>
-        <Memo label="Message to Academic Planning" value={note} set={edit} limit={1700} />
+        <Memo
+          label="Message to Academic Planning"
+          value={note}
+          set={edit}
+          limit={1700}
+          disabled={pending}
+        />
         <Btn className="qa-lean" onClick={() => save()} disabled={pending}>
           Save note
         </Btn>
@@ -713,7 +715,7 @@ function Reply({ data: d, reload }: Props) {
           You can submit {unit(prepared.length, 'file')} now and add the rest later.
         </Note>
       )}
-      <Feedback pending={pending} error={error}>
+      <Feedback pending={saving} error={error}>
         <Btn className="qa-lean" onClick={reload}>
           Refresh request
         </Btn>

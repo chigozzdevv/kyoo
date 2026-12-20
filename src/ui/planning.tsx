@@ -785,7 +785,13 @@ function Choose({ data }: { data: Output<'reviewChoices'> }) {
           <Pair
             title={ed.issuer}
             sub={
-              (institution ? 'Institutional review' : ed.level + ' programme') + ' · ' + ed.edition
+              (institution
+                ? 'Institutional review'
+                : ed.level === 'All'
+                  ? 'All programme levels'
+                  : ed.level + ' programme') +
+              ' · ' +
+              ed.edition
             }
           />
         </div>

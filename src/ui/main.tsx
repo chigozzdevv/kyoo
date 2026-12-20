@@ -14,8 +14,11 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { academic, roleLabels } from '../shared/access'
 import { Context, call, external, history, Loading, useDesk, useLoad } from './client'
+import { Library, Overview } from './dashboard'
+import { Checklist } from './evidence'
 import { campus, logo } from './illustration'
 import { Btn, HomeTitle, Note, Screen, Title, Who } from './parts'
+import { New } from './planning'
 import { Programmes } from './programmes'
 import { Setup } from './setup'
 import './kyoo.css'
@@ -33,7 +36,7 @@ function Layout({ children, count = 0 }: { children: ReactNode; count?: number }
   const { auth, path, go } = useDesk()
   const [open, toggle] = useState(false)
   const menu = useRef<HTMLButtonElement>(null)
-  const current = path[0] || 'overview'
+  const current = path[0] === 'new' ? 'checklists' : path[0] || 'overview'
   const user = (
     <Who actor={auth.actor} job={roleLabels[auth.roles[0]] ?? 'Site administrator'} self />
   )
@@ -158,6 +161,21 @@ function Workspace() {
         <Btn onClick={refresh}>Check access</Btn>
       </Screen>
     )
+  if (academic(auth.roles)) {
+    if (path[0] === 'new' && auth.roles.includes('lead'))
+      return (
+        <Layout>
+          <New />
+        </Layout>
+      )
+    if (path[0] === 'checklists') return <Layout>{path[1] ? <Checklist /> : <Library />}</Layout>
+    if (!path[0] || path[0] === 'overview')
+      return (
+        <Layout>
+          <Overview />
+        </Layout>
+      )
+  }
   if (path[0] === 'programmes' && academic(auth.roles))
     return (
       <Layout>

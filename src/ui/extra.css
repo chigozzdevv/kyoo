@@ -37,3 +37,13 @@
 
 .ky-member {min-width:0;border:1px solid var(--line,#e6e9e7);border-radius:12px;padding:12px 16px;margin:0}
 .ky-member legend{font-size:13px;padding:0 5px}
+
+#qa-desk .ky-detail{font-size:14px;min-width:0}
+#qa-desk .ky-detail>summary{font-weight:510;color:var(--qa-dim);cursor:pointer;line-height:1.6}
+#qa-desk .ky-detail[open]>summary{margin-bottom:14px}
+#qa-desk .ky-batch{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;padding:4px 6px}
+#qa-desk .ky-batch button{text-align:left;white-space:normal;overflow-wrap:anywhere}
+#qa-desk .qa-comparison button.qa-preview{text-align:left;width:100%}
+#qa-desk .qa-matrix>.qa-table{overflow:auto}
+#qa-desk .qa-bodyset .qa-bodies{flex-wrap:wrap}
+#qa-desk .qa-bodyset .qa-chose{min-width:70px}

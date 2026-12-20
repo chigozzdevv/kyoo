@@ -11,6 +11,7 @@ import {
 import { ensure } from '../shared/errors'
 import { baseRef, labelAt, type RecordInfo, revKey } from '../shared/source'
 import { call, Feedback, Loading, type Output, useAction, useDesk, useLoad } from './client'
+import { ProgrammeReviews } from './dashboard'
 import {
   Back,
   Btn,
@@ -333,6 +334,7 @@ function ProfileView({ profile: p }: { profile: Profile }) {
           </Btn>
         )}
       </section>
+      <ProgrammeReviews id={p.id} />
       <Courses rows={p.timetables.flatMap((s) => (s.rows && !s.stale ? s.rows : []))} />
     </main>
   )

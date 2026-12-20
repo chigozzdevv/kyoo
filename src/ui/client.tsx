@@ -69,7 +69,8 @@ export function useLoad<T>(load: () => Promise<T>, source: string) {
     }
   }, [key])
   const current = state?.key === key ? state : undefined
-  return { ...current, retry: () => again((x) => x + 1) }
+  const retry = useCallback(() => again((x) => x + 1), [])
+  return { ...current, retry }
 }
 export function useAction() {
   const busy = useRef(false)

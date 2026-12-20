@@ -1,6 +1,6 @@
 import { Download } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { ensure } from '../shared/errors'
+import { ensure, Problem } from '../shared/errors'
 import { call, Feedback, Loading, type Output, useAction, useDesk, useLoad } from './client'
 import { FlowPage, Group, Heading } from './packet'
 import { Btn, Card, date, Note } from './parts'
@@ -8,6 +8,16 @@ import { decode, download, fingerprint } from './records'
 
 type Access = Output<'panelList'>['items'][number]
 async function list() {
+  // A host can revoke access during pagination. Discard every page and
+  // read the current grants once before displaying any document titles.
+  try {
+    return await currentGrants()
+  } catch (e) {
+    if (e instanceof Problem && e.code === 'changed') return currentGrants()
+    throw e
+  }
+}
+async function currentGrants() {
   const items: Access[] = []
   let after: string | undefined
   let restricted = false

@@ -26,6 +26,7 @@ import {
 import { baseRef, type Ref, ref, revKey } from '../shared/source'
 import { type Active, active, endpoint } from './context'
 import { activeRequest, publicScan, references } from './coverage'
+import { courseMap } from './credits'
 import { acceptEvidence, approveCheck, stamp, unfinished } from './decisions'
 import { assess, identifyDuplicates, makeCandidate, matchSource, upsertCandidate } from './evidence'
 import { checkFor, currentRules, itemFor } from './expectations'
@@ -181,6 +182,30 @@ const forItem = { ...choose, item: key }
 const redact = (s: string) =>
   s.length <= 260 ? s : 'This source was unavailable. Recheck its connection.'
 export const investigations = {
+  creditDetails: endpoint(
+    z.strictObject({
+      id: key,
+      version: z.number().int().positive(),
+      check: key,
+      item: key,
+      source: ref,
+    }),
+    async (ctx, p) => {
+      const c = active(ctx, 'lead', 'reviewer', 'officer')
+      const row = await modify(c, p, true)
+      const { rule, check } = checkFor(row.data, p.check)
+      const m = itemFor(check, p.item).options.find((x) => revKey(x.proof) === revKey(p.source))
+      ensure(
+        m && rule.policy && row.data.profile,
+        'Open the specific curriculum map on this requirement.',
+      )
+      const s = await readSource(c, p.source, true)
+      ensure(m.proof.sha === s.proof.sha, changed, 'changed')
+      const result = courseMap(s.document, row.data.profile, rule.policy)
+      await current(c, p.source)
+      return result
+    },
+  ),
   startSearch: endpoint(z.strictObject(reviewInput), async (ctx, p) => {
     const c = academicUser(ctx),
       row = await modify(c, p)

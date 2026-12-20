@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { canPlan, today } from '../shared/access'
+import { creditAreas, creditColumns, creditGuidance } from '../shared/credits'
 import { ensure } from '../shared/errors'
 import {
   distinct,
@@ -48,7 +49,7 @@ import {
   Who,
 } from './parts'
 import { ChangePlan, flip, type ReviewView, RuleSheet, unit } from './planning'
-import { Inspect, Lookup, Memo, Selected } from './records'
+import { download, Inspect, Lookup, Memo, Selected } from './records'
 
 export type Context = {
   r: ReviewView
@@ -438,6 +439,7 @@ function Requirement(props: Context) {
       >
         {c.rule.title}
       </Title>
+      {c.rule.policy && <CreditInstructions />}
       {c.reason && <Note tone="qa-issue">{c.reason}</Note>}
       {c.exception ? (
         <>
@@ -517,6 +519,107 @@ function Semester(props: Context & { period: string }) {
         )
       )}
     </ReviewPage>
+  )
+}
+function CreditInstructions() {
+  return (
+    <details className="ky-detail">
+      <summary>Credit map and conversion instructions</summary>
+      <div className="ky-stack">
+        <p className="qa-hint">{creditGuidance}</p>
+        <Pair title="Categories" sub={creditAreas.join(' · ')} />
+        <Btn
+          className="qa-lean"
+          onClick={() =>
+            download('curriculum-map.csv', creditColumns.join(',') + '\r\n', 'text/csv')
+          }
+        >
+          Download blank CSV
+        </Btn>
+      </div>
+    </details>
+  )
+}
+function CourseDetails({
+  r,
+  m,
+  check,
+  item,
+}: {
+  r: ReviewView
+  m: PresentedCandidate
+  check: string
+  item: string
+}) {
+  const [open, set] = useState(false)
+  const state = useLoad(
+    () =>
+      open
+        ? call('creditDetails', {
+            id: r.status.id,
+            version: r.status.version,
+            check,
+            item,
+            source: baseRef(m.proof),
+          })
+        : Promise.resolve(undefined),
+    String(open) + '-' + r.status.version,
+  )
+  return (
+    <section className="ky-stack">
+      <Btn className="qa-lean" onClick={() => set(!open)}>
+        <Table2 />
+        {open ? 'Close course map' : 'Reproduce credit total'}
+      </Btn>
+      {open &&
+        (state.data ? (
+          state.data.tracks.map((t) => (
+            <div key={t.name} className="ky-stack">
+              <Pair
+                title={t.name + ' · ' + t.eligible + ' equivalent semester hours'}
+                sub={
+                  t.total +
+                  ' of ' +
+                  t.required +
+                  ' degree credits · ' +
+                  (t.complete ? 'Full map' : 'Incomplete')
+                }
+              />
+              <div className="ky-scroll">
+                <table className="ky-table">
+                  <thead>
+                    <tr>
+                      {['Course', 'Source', 'Category', 'Calculation', 'Counted', 'Basis'].map(
+                        (k) => (
+                          <th key={k}>{k}</th>
+                        ),
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {t.courses.map((o) => (
+                      <tr key={o.location}>
+                        <td>
+                          {o.code} · {o.name}
+                        </td>
+                        <td>{o.location}</td>
+                        <td>{o.category}</td>
+                        <td>
+                          {o.credits} × {o.factor} = {o.hours}
+                        </td>
+                        <td>{o.counted}</td>
+                        <td>{o.basis}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))
+        ) : (
+          <Loading state={state} />
+        ))}
+    </section>
   )
 }
 export function Facts({ children }: { children: [string, ReactNode][] }) {
@@ -726,6 +829,12 @@ function RecordView(props: Context & { i: PresentedItem }) {
       {m ? (
         <>
           <Comparison i={i} candidate={m} expected={c.rule.proof} />
+          {c.rule.policy && (
+            <>
+              <CreditInstructions />
+              <CourseDetails key={revKey(m.proof)} r={r} item={i.id} check={c.id} m={m} />
+            </>
+          )}
           {m.rejected && <Note>Returned · {m.rejected.reason}</Note>}
           {m.retired && <Note>Set aside · {m.retired.reason}</Note>}
           {m.stale && writable && (

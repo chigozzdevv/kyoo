@@ -47,6 +47,7 @@ export type Question = Location & {
 export type Sheet = {
   id: string
   page: number
+  paragraphs?: [number, number]
   title: string
   clause: string
   fields: Question[]

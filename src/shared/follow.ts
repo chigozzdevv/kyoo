@@ -306,6 +306,7 @@ export const activeShare = (v: Visit, g: Grant, day: string) =>
 export const followPath = (id: string, stage: Stage, detail?: string) =>
   'submissions/' + id + '/' + stage.toLowerCase() + (detail ? '/' + detail : '')
 export type Exhibit = {
+  latest?: RecordInfo
   proof: Proof
   title: string
   changed?: boolean

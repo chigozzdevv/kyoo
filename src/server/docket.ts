@@ -60,7 +60,14 @@ function exhibitsFor(
   function add(proof: Proof, rule?: string, supplement?: boolean) {
     const view = can(proof)
     if (view.record)
-      items.push({ proof, title: view.record.title, changed: view.stale, supplement, rule })
+      items.push({
+        proof,
+        latest: view.stale ? view.record : undefined,
+        title: view.record.title,
+        changed: view.stale,
+        supplement,
+        rule,
+      })
   }
   for (const file of p.receipt?.files ?? []) add(file.proof)
   for (const doc of materials)

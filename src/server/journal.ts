@@ -103,6 +103,63 @@ export class Journal {
       )
     ).map(stamp)
   }
+  // Cross-record invariants must commit in the same SQL statement. A competing
+  // writer will collide with the next revision on at least one record.
+  async together(
+    writes: {
+      kind: string
+      id: string
+      expected: number
+      action: string
+      op: string
+      data: unknown
+    }[],
+  ) {
+    ensure(writes.length >= 2 && writes.length <= 24, 'Choose between two and 24 changes.')
+    const values: (number | string)[] = []
+    const rows: string[] = []
+    const at = Date.now()
+    let total = 0
+    const replay: boolean[] = []
+    for (const w of writes) {
+      ensure(
+        w.id.length > 0 && w.id.length <= 128 && Number.isInteger(w.expected) && w.expected >= 0,
+        'Invalid record version.',
+      )
+      const json = JSON.stringify(w.data)
+      const body = gzipSync(json).toString('base64')
+      total += body.length
+      ensure(
+        total < 900000 && Buffer.byteLength(json) <= 12 * 1024 * 1024,
+        'These records are too large for a single save. Split them into smaller sections.',
+      )
+      const op = digest([this.actor, w.action, w.op])
+      const [head] = await this.query<Row>(
+        'SELECT * FROM kyoo_history WHERE tenant=? AND kind=? AND resource_id=? ORDER BY revision DESC LIMIT 1',
+        [this.tenant, w.kind, w.id],
+      )
+      const previous = Number(head?.revision || 0)
+      const done = previous === w.expected + 1 && head.operation === op && head.body === body
+      ensure(previous === w.expected || done, changed, 'changed')
+      replay.push(done)
+      rows.push('(?,?,?,?,?,?,?,?,?)')
+      values.push(this.tenant, w.kind, w.id, w.expected + 1, this.actor, at, w.action, op, body)
+    }
+    if (replay.every(Boolean)) return
+    ensure(!replay.some(Boolean), changed, 'changed')
+    try {
+      await this.query(
+        'INSERT INTO kyoo_history (tenant,kind,resource_id,revision,author,recorded,action_name,operation,body) VALUES ' +
+          rows.join(','),
+        values,
+      )
+    } catch {
+      throw new Problem(
+        'Refresh both records to check whether the save completed. A newer version may already exist.',
+        'changed',
+      )
+    }
+  }
   async append<T>(
     kind: string,
     id: string,

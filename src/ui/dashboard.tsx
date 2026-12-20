@@ -38,6 +38,7 @@ import {
   useLoad,
 } from './client'
 import { ImpactAlert } from './impact'
+import { PrepareControl } from './packet'
 import {
   Back,
   Badge,
@@ -626,9 +627,7 @@ export function Summary({
             <Btn className="qa-subtle" to={base + '/versions'}>
               Approved files
             </Btn>
-            <Next to={'submissions/' + s.id}>
-              {s.partial ? 'Save internal evidence index' : 'Prepare submission'}
-            </Next>
+            <PrepareControl s={s} />
           </Footer>
         ) : (
           progress > 1 &&

@@ -322,11 +322,16 @@ function DraftEditor({ data }: { data: Draft }) {
   )
 }
 function MetaForm({ meta: m, set }: { meta: DraftMeta; set: (m: DraftMeta) => void }) {
+  const [expanded, expand] = useState(!m.code)
   const field = (k: keyof DraftMeta, label: string, maxLength = 200) => (
     <Input label={label} value={m[k]} maxLength={maxLength} set={(v) => set({ ...m, [k]: v })} />
   )
   return (
-    <details className="ky-detail" open={!m.code || undefined}>
+    <details
+      className="ky-detail"
+      open={expanded}
+      onToggle={(event) => expand(event.currentTarget.open)}
+    >
       <summary>Edition and applicability</summary>
       <div className="ky-stack">
         <div className="ky-grid">

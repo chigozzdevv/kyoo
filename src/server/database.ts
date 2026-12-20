@@ -1,6 +1,7 @@
 import { getAppContext } from '@forge/api'
 import { sql } from '@forge/sql'
 import { Problem, permit } from '../shared/errors'
+import { Checks, checksDdl } from './checkStore'
 import { ddl, digest, Journal, type Query } from './journal'
 
 import { expire, temporary } from './transfer'
@@ -14,10 +15,12 @@ export const run: Query = async <T>(statement: string, values: (number | string)
 export async function upgrade() {
   await sql.executeDDL(ddl)
   await sql.executeDDL(temporary)
+  await sql.executeDDL(checksDdl)
 }
 export async function garbage() {
   const store = db('system')
   await ready(() => expire(run, store.tenant))
+  await ready(() => new Checks(store.tenant, run).expire())
 }
 export function db(actor: string) {
   const { installationAri } = getAppContext()

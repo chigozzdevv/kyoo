@@ -10,7 +10,7 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import { lazy, type ReactNode, Suspense, useState } from 'react'
+import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react'
 import { academic } from '../shared/access'
 import { ensure } from '../shared/errors'
 import { isPageCandidate, pageIdentity } from '../shared/page'
@@ -276,6 +276,11 @@ export function Inspect({
   )
   const { run, error, pending } = useAction()
   const d = state.data
+  const inspect = useRef<HTMLDivElement>(null)
+  const opened = !!close
+  useEffect(() => {
+    if (d && opened) inspect.current?.scrollIntoView({ block: 'nearest' })
+  }, [d, opened])
   if (!d)
     return (
       <div>
@@ -285,7 +290,7 @@ export function Inspect({
     )
   const { row } = d
   return (
-    <div className={'ky-stack ky-inspect' + (compact ? ' ky-inspect-compact' : '')}>
+    <div ref={inspect} className={'ky-stack ky-inspect' + (compact ? ' ky-inspect-compact' : '')}>
       <Section
         action={
           close && (
@@ -553,11 +558,11 @@ export function Lookup({
       {status && <Note>{status}</Note>}
       <Feedback error={error} pending={pending} />
       {!!rows.length && (
-        <div>
+        <div className="ky-results">
           {rows.map((r) => (
             <div key={revKey(r.ref)} className="ky-result">
               <Card
-                title={r.title}
+                title={r.ref.kind === 'file' ? fileLabel(r.title) : r.title}
                 sub={labelAt(r.ref) + ' · ' + (r.ref.kind === 'file' ? 'Attachment' : r.type)}
                 onClick={() => view(r.ref)}
               />

@@ -51,9 +51,10 @@ body{margin-left:var(--ky-frame-left,0px);width:var(--ky-frame-width,auto)}
 #qa-desk .ky-table td:first-child{padding-left:0}
 #qa-desk .ky-table td:last-child{padding-right:0}
 #qa-desk .ky-text{max-height:400px;overflow:auto;padding:16px;border:1px solid var(--qa-rule);border-radius:var(--qa-r);line-height:1.7}
+#qa-desk .ky-results{max-height:355px;overflow:auto;scroll-padding:6px}
 #qa-desk .ky-result{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--qa-hair);flex-wrap:wrap;padding-bottom:6px}
 #qa-desk .ky-result>.qa-cardrow{flex:1 1 280px;border:0}
-#qa-desk .ky-inspect{padding:20px;border:1px solid var(--qa-rule);border-radius:9px}
+#qa-desk .ky-inspect{scroll-margin-block:64px 12px;padding:20px;border:1px solid var(--qa-rule);border-radius:9px}
 #qa-desk .ky-reply{border:0;padding:0;margin:0;min-width:0}
 #qa-desk .ky-sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 #qa-desk .ky-inspect-compact{gap:9px;padding:13px 16px}
@@ -148,11 +149,12 @@ body{margin-left:var(--ky-frame-left,0px);width:var(--ky-frame-width,auto)}
 #qa-desk .ky-reader{display:grid;gap:6px}
 #qa-desk .ky-page-nav{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
 #qa-desk .ky-page-nav .qa-lean{min-width:30px;justify-content:center}
-#qa-desk .ky-pages{position:relative;overflow:auto;height:clamp(260px,48vh,580px);background:var(--qa-pale);border-radius:6px;padding:10px;scroll-padding:10px}
-#qa-desk .ky-inspect-compact .ky-pages{height:clamp(210px,34vh,380px)}
+#qa-desk .ky-pages{position:relative;overflow:auto;height:clamp(260px,48vh,410px);background:var(--qa-pale);border-radius:6px;padding:10px;scroll-padding:10px}
+#qa-desk .ky-inspect-compact .ky-pages{height:clamp(210px,34vh,276px)}
 #qa-desk .ky-pages:focus-visible{outline:2px solid var(--qa-active);outline-offset:2px}
 #qa-desk .ky-page{width:100%;max-width:660px;margin-inline:auto;background:white;aspect-ratio:210/297}
 #qa-desk .ky-page:has(canvas:not([hidden])){aspect-ratio:auto}
 #qa-desk .ky-pages>div+div{margin-top:12px}
 #qa-desk .ky-pages.ky-plain{background:var(--qa-paper);border:1px solid var(--qa-rule);line-height:1.6;padding:14px 17px}
+#qa-desk .ky-plain>section{min-height:100%}
 #qa-desk .ky-plain>section+section{border-top:1px solid var(--qa-rule);padding-top:14px}

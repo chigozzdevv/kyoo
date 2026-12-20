@@ -4,7 +4,7 @@ import { mapLimit } from '../integrations/http'
 import { checkHome } from '../integrations/setup'
 import { present, rawSource, readSource, verifyCurrent, writeFile } from '../integrations/sources'
 import { academic, key } from '../shared/access'
-import { checkGuide, requiredFiles } from '../shared/delivery'
+import { checkGuide, cleanDelivery, requiredFiles } from '../shared/delivery'
 import { changed, ensure, permit } from '../shared/errors'
 import { explanation } from '../shared/review'
 import { extension, type Proof, ref } from '../shared/source'
@@ -310,6 +310,24 @@ export const releaseMethods = {
         proof ? 'Verified externally signed form' : 'Officer checked final files',
         p.op,
       )
+    },
+  ),
+  saveEmail: endpoint(
+    z.strictObject({ ...packetInput, message: z.string().trim().min(4).max(4000) }),
+    async (ctx, p) => {
+      const c = active(ctx, 'officer')
+      const v = await claim(c, p)
+      const guide = roleOfficer(c, v)
+      ready(v)
+      deliveryFiles(v.info, c.actor)
+      ensure(guide.channel === 'Email', 'The instructions specify a different channel.')
+      ensure(
+        cleanDelivery(p.message) && !/[\p{Cc}\p{Cf}]/u.test(p.message.replace(/[\t\n\r]/g, '')),
+        'Remove internal addresses and control characters before saving this message.',
+      )
+      await stable(c, v.row, v.info)
+      v.info.message = p.message
+      return savePacket(c, v.packet, 'Saved email draft', p.op)
     },
   ),
   authorisedFiles: endpoint(z.strictObject(read), async (ctx, p) => {

@@ -98,6 +98,7 @@ export type Packet = {
   approval?: AccountProof
   enclosures?: Enclosure[]
   sign?: Signature
+  message?: string
   receipt?: Receipt
   assisted?: string[]
 }
@@ -136,6 +137,7 @@ export type PacketInfo = {
   prepared?: Prepared
   approval?: AccountProof
   sign?: Signature
+  message?: string
   receipt?: Receipt
   enclosures?: Enclosure[]
   officers: { id: string; name: string }[]

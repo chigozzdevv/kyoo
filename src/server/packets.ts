@@ -167,6 +167,7 @@ export async function dossier(c: Active, id: string): Promise<PacketInfo> {
     prepared: show ? p.prepared : undefined,
     approval: show ? p.approval : undefined,
     sign: show ? p.sign : undefined,
+    message: show ? p.message : undefined,
     receipt: show ? p.receipt : undefined,
     enclosures: show ? p.enclosures : undefined,
     officers: c.cfg.members

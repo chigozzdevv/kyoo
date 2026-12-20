@@ -61,6 +61,7 @@ export function unseal(p: Packet) {
   )
   p.approval = undefined
   p.sign = undefined
+  p.message = undefined
   p.enclosures = undefined
 }
 export function revise(p: Packet) {

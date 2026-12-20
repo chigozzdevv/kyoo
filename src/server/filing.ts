@@ -58,7 +58,8 @@ export function confirmReceipt(
   const bad =
     /\b(?:draft|preview|outbox|unsent|failed|failure|denied|rejected|undeliverable|cancelled|pending|unsuccessful|not (?:yet )?(?:sent|submitted|delivered|accepted|received|complete)|ready to submit|upload error|simulation|simulated)\b/i
   ensure(
-    !bad.test([title, text, input.reference, input.observed].join('\n').replace(/[_-]/g, ' ')),
+    !/^x-unsent:\s*1\b/im.test(text) &&
+      !bad.test([title, text, input.reference, input.observed].join('\n').replace(/[_-]/g, ' ')),
     'A draft, preview or unsuccessful attempt is not a receipt. Attach the successful confirmation.',
   )
   ensure(normalized(input.reference).length >= 3, 'Record the reference issued for this handoff.')

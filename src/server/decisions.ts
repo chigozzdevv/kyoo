@@ -191,6 +191,13 @@ export function approveCheck(
   const { check } = checkFor(r, id)
   const visible = visibleCheck(r, check, can, p)
   noWorkOn(r, id)
+  const changed = visible.items.find((i) => i.status === 'Changed')
+  ensure(
+    !changed,
+    (changed?.period || changed?.title || 'An evidence version') +
+      ' changed. Recheck current versions and approve the updated record first.',
+    'changed',
+  )
   ensure(
     !check.exception &&
       !visible.reason &&

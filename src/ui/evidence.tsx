@@ -357,7 +357,11 @@ function RequirementActions({ r, c, readOnly, base, reload }: Context) {
           </Next>
         </Footer>
       )}
-      <Feedback error={error} pending={pending} />
+      <Feedback error={error} pending={pending}>
+        <Btn className="qa-lean" onClick={reload}>
+          Recheck current versions
+        </Btn>
+      </Feedback>
     </>
   )
 }
@@ -855,8 +859,9 @@ function RecordView(props: Context & { i: PresentedItem }) {
             />
           )}
           {i.accepted?.matches.includes(revKey(m.proof)) && (
-            <Note tone="qa-ok">
-              Accepted by {who(r, i.accepted.actor)} · {i.accepted.reason}
+            <Note tone={m.stale ? 'qa-dim' : 'qa-ok'}>
+              {m.stale ? 'Previous approval for ' + labelAt(m.proof) + ' by ' : 'Accepted by '}
+              {who(r, i.accepted.actor)} · {i.accepted.reason}
             </Note>
           )}
         </>
@@ -1145,7 +1150,9 @@ export function Checklist() {
 
 export const askTitle = (c: PresentedCheck) =>
   c.items.some((i) => i.kind === 'baseline')
-    ? 'Request exam timetable'
+    ? c.rule.course
+      ? 'Request course schedule'
+      : 'Request exam timetable'
     : c.rule.method === 'exam'
       ? 'Request exam papers'
       : c.rule.method === 'staff'

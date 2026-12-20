@@ -27,6 +27,7 @@
     "@forge/sql": "4.0.13",
     "@pdf-lib/fontkit": "1.1.1",
     "csv-parse": "7.0.3",
+    "entities": "8.1.0",
     "fflate": "0.8.4",
     "lucide-react": "1.91.0",
     "pdf-lib": "1.17.1",

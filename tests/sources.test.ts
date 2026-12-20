@@ -68,6 +68,18 @@ describe('Source provenance and schedule ingestion', () => {
     )
     expect(() => storageText('<!DOCTYPE bad><a/>')).toThrow()
   })
+  it('reads named Confluence characters once and preserves literal source text', () => {
+    expect(storageText('<p>BF &middot; Accounts&nbsp;&amp; Payments &ndash; 2026</p>')).toBe(
+      'BF · Accounts & Payments – 2026',
+    )
+    expect(storageText('<p>R&D &lt;title&gt; &amp;copy; &unknown; &#xB7;</p>')).toBe(
+      'R&D <title> &copy; &unknown; ·',
+    )
+    expect(storageText('<p><![CDATA[A &middot; B & C]]></p><p>&ldquo;Paper&rdquo;</p>')).toBe(
+      'A &middot; B & C\n“Paper”',
+    )
+    expect(() => storageText('<p><![CDATA[unclosed</p>')).toThrow()
+  })
   it('uses shared strings and cell coordinates and omits deleted document runs', async () => {
     const sheet =
       '<worksheet><sheetData><row><c t="s" r="A1"><v>0</v></c><c t="inlineStr" r="C1"><is><t>Course</t></is></c></row></sheetData></worksheet>'

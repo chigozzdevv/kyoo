@@ -1,3 +1,4 @@
+import { decodeHTMLStrict } from 'entities'
 import { strFromU8, unzipSync } from 'fflate'
 import { SaxesParser } from 'saxes'
 import { getDocument } from 'unpdf/pdfjs'
@@ -67,14 +68,33 @@ export function storageText(body: string) {
   }
   xml.on('text', add)
   xml.on('cdata', add)
-  xml
-    .write(
-      body
+  // Confluence uses named HTML characters in its XML. Resolve a name only
+  // once, as text, and leave literals in macro bodies untouched.
+  function write(input: string) {
+    xml.write(
+      input
         .replace(/<\?xml[^>]*\?>/g, '')
-        .replace(/&nbsp;/g, ' ')
-        .replace(/&(?!#\d+;|#x[0-9a-fA-F]+;|amp;|gt;|lt;|apos;|quot;)/g, '&amp;'),
+        .replace(/&([A-Za-z][A-Za-z0-9]{0,31});|&(?!#\d+;|#x[0-9a-fA-F]+;)/g, (token, name) => {
+          if (!name) return '&amp;'
+          if (!xml.ENTITIES[name]) {
+            const value = decodeHTMLStrict(token)
+            if (value === token) return '&amp;' + name + ';'
+            xml.ENTITIES[name] = value
+          }
+          return token
+        }),
     )
-    .close()
+  }
+  let from = 0
+  for (let at = body.indexOf('<![CDATA['); at >= 0; at = body.indexOf('<![CDATA[', from)) {
+    write(body.slice(from, at))
+    const end = body.indexOf(']]>', at + 9)
+    ensure(end !== -1, 'The page contains an incomplete text block.')
+    from = end + 3
+    xml.write(body.slice(at, from))
+  }
+  write(body.slice(from))
+  xml.close()
   return strip(out)
 }
 export function adfText(obj: unknown, depth = 0): string {

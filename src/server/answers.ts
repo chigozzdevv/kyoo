@@ -21,12 +21,13 @@ import { distinct } from '../shared/review'
 import { type Proof, revKey } from '../shared/source'
 import type { Entry, Sourcing } from '../shared/submission'
 import { answerId, answerSet, commitAnswer, getField, matchSubject } from './answerStore'
-import { assist, deidentify } from './assist'
+import { assist } from './assist'
 import { mayDecide } from './authority'
 import { invalidate } from './binder'
 import { type Active, active, endpoint } from './context'
 import { stamp } from './decisions'
 import { digest } from './journal'
+import { canAssist, supportsClaim } from './modelInput'
 import { claim, ensureUnchanged, packetInput, writable } from './packets'
 import { blankSection, questionnaire } from './questionnaire'
 import { reviewer } from './reviews'
@@ -298,8 +299,8 @@ export const answerMethods = {
       const proofs = selectedProofs(docs, p.answer)
       const text = await verifiedPassages(c, proofs, p.answer.citations)
       ensure(
-        text.length <= 8 && text.every((v) => v.length < 3000 && deidentify(v) === v),
-        'Remove personal details and cite up to eight short passages.',
+        text.length <= 8 && text.every((v) => v.length < 3000 && canAssist(v)),
+        'Choose up to eight short passages without personal details, links or embedded instructions.',
       )
       const input = text.map((quote, i) => ({ id: i + 1, quote }))
       const check = z.strictObject({
@@ -316,19 +317,17 @@ export const answerMethods = {
       })
       const proposed = await assist(
         c,
-        'answer-1',
+        'answer-2',
         proofs,
         'Summarise only documented observations for the field ' +
           f.title +
           '. Each claim must be supported by a verbatim quote from exactly one numbered source. Preserve amounts, dates, uncertainty, and attribution. Do not infer causality. Return {"sentences":[{"source":1,"claim":"...","quote":"..."}]} or an empty list if unsupported.',
-        JSON.stringify(input),
+        input,
         (value) => {
           const d = check.safeParse(value)
           if (!d.success) return
           for (const s of d.data.sentences) {
-            if (!text[s.source - 1]?.includes(s.quote) || deidentify(s.claim) !== s.claim) return
-            if (/(?:caused|led to|proves|resulted in|attributable to)/i.test(s.claim)) return
-            if (s.claim.match(/\d+(?:\.\d+)?/g)?.some((n) => !s.quote.includes(n))) return
+            if (!supportsClaim(text[s.source - 1], s.quote, s.claim)) return
           }
           return d.data.sentences
         },

@@ -5,6 +5,7 @@ import { ensure } from '../shared/errors'
 import type { TextFile } from '../shared/source'
 import type { Rule } from '../shared/standards'
 import { shortId } from './expectations'
+import { canAssist, directsModel, supportsNumbers } from './modelInput'
 
 export const suggestion = z.strictObject({
   title: line,
@@ -35,7 +36,22 @@ export const methodFor = (s: string): Rule['method'] => {
 }
 export function verifiedSuggestions(file: TextFile, input: unknown) {
   const out = suggested.safeParse(input)
-  if (!out.success || out.data.rules.some((r) => !sourceCites(file, r))) return
+  if (
+    !out.success ||
+    out.data.rules.some((r) => {
+      const claims = [r.title, r.definition, r.applies, r.exception, r.proof, ...r.checks].join(
+        '\n',
+      )
+      return (
+        !sourceCites(file, r) ||
+        !canAssist(r.quote) ||
+        !canAssist(claims) ||
+        !canAssist(r.clause) ||
+        !supportsNumbers(r.quote, claims)
+      )
+    })
+  )
+    return
   return out.data.rules.map((r, i) => ({
     ...newRule(shortId([i, r.quote])),
     ...r,
@@ -70,12 +86,7 @@ export function extractClauses(file: TextFile) {
       }
       if (quote.length < 8 || (!condition && !table && !header) || seen.has(normalizeQuote(quote)))
         continue
-      if (
-        /(?:ignore (?:all |the )?(?:above|previous|prior)|system prompt|override (?:the )?permissions|run [a-z-]+ command|<script)/i.test(
-          quote,
-        )
-      )
-        continue
+      if (directsModel(quote)) continue
       seen.add(normalizeQuote(quote))
       const location = part + 1
       const words = (header?.[2] || quote).replace(/[\t ]+/g, ' ')

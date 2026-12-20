@@ -190,8 +190,8 @@ function DraftEditor({ data }: { data: Draft }) {
       )}
       {d.analysed === 'Fallback' && (
         <Note>
-          Forge AI was unavailable or its citations did not match. Review the source excerpts or add
-          checks manually.
+          Kyoo used the original excerpts. AI suggestions may be unavailable, contain private
+          details or lack matching citations. Check the excerpts and add any missing requirements.
         </Note>
       )}
       <MetaForm meta={meta} set={(m) => set({ ...changes, meta: m })} />

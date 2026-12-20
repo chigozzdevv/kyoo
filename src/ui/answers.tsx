@@ -291,8 +291,8 @@ function Editor({ p, t, f, entry, reload, cancel }: AnswerProps & { cancel: () =
         <details className="ky-detail">
           <summary>Draft from these passages</summary>
           <Tick checked={allowed} set={consent}>
-            I can send these passages without personal details to Forge AI and save the proposed
-            wording for review.
+            I can send these passages without personal details to paid Forge AI and save the
+            proposed wording for review.
           </Tick>
           <Btn disabled={!allowed} onClick={() => void run(() => save(false, true))}>
             <Sparkles />

@@ -12,6 +12,7 @@ import { type Active, active, empty, endpoint, mutation } from './context'
 import { stamp } from './decisions'
 import { shortId } from './expectations'
 import { extractClauses, sourceCites, verifiedSuggestions, verifyChanges } from './interpret'
+import { standardPassages } from './modelInput'
 import { academicUser, manyCards, reviews } from './reviews'
 
 type Draft = {
@@ -159,6 +160,12 @@ export const standardMethods = {
         permit(mayReadEdition(old, await present(c, sourcesOf(old))))
         ensure(p.prior, 'That standard already exists. Open its current version to update it.')
       } else ensure(!p.prior, 'Open a university standard before revising it.')
+      // Check before reading passages into a paid call. startDraft checks again at commit.
+      const existing = await c.store.get<Draft>('standard-draft', id)
+      if (existing?.data.status === 'draft') {
+        await current(c, existing.data.origin)
+        return { id, version: existing.version, resumed: true }
+      }
       const meta: StandardChanges['meta'] = old
         ? {
             code: old.code,
@@ -189,17 +196,12 @@ export const standardMethods = {
             notes: '',
           }
       const source = extractClauses(s.document)
-      const content = JSON.stringify(
-        s.document.parts
-          .slice(0, 30)
-          .map((text, i) => ({ part: i + 1, text: text.slice(0, 12000) })),
-      ).slice(0, 15500)
-      const model =
-        p.ai && c.cfg.ai
-          ? await assist(c, 'rules-v1', [s.proof], helper, content, (v) =>
-              verifiedSuggestions(s.document, v),
-            )
-          : undefined
+      const batch = p.ai && c.cfg.ai ? standardPassages(s.document.parts) : undefined
+      const model = batch
+        ? await assist(c, 'rules-v2', [s.proof], helper, batch, (v) =>
+            verifiedSuggestions({ parts: batch.map((x) => x.text) }, v),
+          )
+        : undefined
       const proposal = model || source
       const rules = old ? pairRules(old.rules, proposal) : proposal
       await verifyCurrent(c, [s.proof])

@@ -138,7 +138,10 @@ function ImportStandard({ prior }: { prior?: string }) {
   const state = useLoad(() => call('standardList', {}), 'standards')
   const { run, error, pending } = useAction()
   const back = prior ? standardPath(prior) : 'standards'
-  const pick = (r: RecordInfo) => select(r)
+  const pick = (r?: RecordInfo) => {
+    enable(false)
+    select(r)
+  }
   return (
     <Screen>
       <Back to={back}>Standards</Back>
@@ -151,7 +154,7 @@ function ImportStandard({ prior }: { prior?: string }) {
           aria-pressed={!upload}
           onClick={() => {
             mode(false)
-            select(undefined)
+            pick()
           }}
         >
           <Library /> Confluence
@@ -161,7 +164,7 @@ function ImportStandard({ prior }: { prior?: string }) {
           aria-pressed={upload}
           onClick={() => {
             mode(true)
-            select(undefined)
+            pick()
           }}
         >
           <UploadCloud /> Upload files
@@ -171,7 +174,7 @@ function ImportStandard({ prior }: { prior?: string }) {
         <Section
           action={
             record && (
-              <Btn className="qa-lean" onClick={() => select(undefined)}>
+              <Btn className="qa-lean" onClick={() => pick()}>
                 Change
               </Btn>
             )
@@ -194,8 +197,8 @@ function ImportStandard({ prior }: { prior?: string }) {
       )}
       {record && state.data?.ai && (
         <Tick checked={ai} set={enable}>
-          Use Forge AI to propose checks from the first part of this standard. I have verified that
-          this text contains no personal data.
+          Use paid Forge AI to propose checks from the first part of this document. I have checked
+          this version for personal data and confirm it contains none.
         </Tick>
       )}
       {record && (
@@ -214,7 +217,7 @@ function ImportStandard({ prior }: { prior?: string }) {
               void run(async () => {
                 const d = await call('importStandard', {
                   op: uuid(),
-                  ai,
+                  ai: Boolean(ai && state.data?.ai),
                   prior,
                   source: baseRef(record.ref),
                 })

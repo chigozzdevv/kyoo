@@ -4,7 +4,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
-  FileUp,
   Folder,
   GitFork,
   Link,
@@ -16,7 +15,7 @@ import { type ReactNode, useState } from 'react'
 import { academic } from '../shared/access'
 import { ensure } from '../shared/errors'
 import { isPageCandidate, pageIdentity } from '../shared/page'
-import { checkSelection, pastedSource } from '../shared/paste'
+import { checkSelection } from '../shared/selection'
 import {
   allowedTypes,
   baseRef,
@@ -134,8 +133,6 @@ export function Upload({
   accept,
   label = 'Upload a file',
   compact = false,
-  copyName = '',
-  onEdit,
   onBusy,
   alternative,
 }: {
@@ -145,8 +142,6 @@ export function Upload({
   done?: () => void
   label?: string
   compact?: boolean
-  copyName?: string
-  onEdit?: (editing: boolean) => void
   onBusy?: (busy: boolean) => void
   alternative?: ReactNode
   accept?: string
@@ -154,58 +149,31 @@ export function Upload({
   const [progress, update] = useState('')
   const { run, pending, error } = useAction()
   const [failures, report] = useState<string[]>([])
-  const [pasting, setPasting] = useState(false)
-  const [name, setName] = useState('')
-  const [body, setBody] = useState('')
-  const [clipboard, hold] = useState<File[]>([])
+  const [dragging, drag] = useState(false)
   const filter =
     accept ??
     Object.keys(allowedTypes)
       .map((x) => '.' + x)
       .join(',')
-  function resetValidation() {
-    if (failures.length) report([])
-    if (progress) update('')
-  }
-  function clearPaste() {
-    resetValidation()
-    setPasting(false)
-    onEdit?.(false)
-    setName('')
-    setBody('')
-    hold([])
-  }
-  function preview(files: File[]) {
-    if (pending || !files.length) return
-    try {
-      checkSelection(files, multiple, filter)
-      hold(files)
-      onEdit?.(true)
-      report([])
-    } catch (e) {
-      report([message(e)])
-    }
-  }
   async function send(files: File[]) {
     if (pending || !files.length) return
     onBusy?.(true)
     await run(async () => {
       report([])
+      update('')
+      checkSelection(files, multiple, filter)
       let completed = 0,
         next = 0
-      const errors: string[] = [],
-        retry: File[] = []
+      const errors: string[] = []
       async function worker() {
         while (next < files.length) {
           const i = next++
           const file = files[i]
           try {
-            checkSelection([file], multiple, filter)
             update(completed + 1 + ' of ' + files.length + ' · Uploading to Confluence…')
             const { record } = await sendFile(file, write, files.length === 1 ? update : undefined)
             onSelect(record)
           } catch (e) {
-            retry.push(file)
             errors.push(file.name + ' — ' + message(e))
           }
           completed++
@@ -213,137 +181,50 @@ export function Upload({
       }
       await Promise.all(Array.from({ length: Math.min(files.length, 3) }, worker))
       report(errors)
-      if (!errors.length) clearPaste()
-      else if (clipboard.length) hold(retry)
-      update(completed - errors.length + ' of ' + completed + ' saved')
-      done?.()
+      update(
+        errors.length === completed
+          ? ''
+          : completed - errors.length + ' of ' + completed + ' saved',
+      )
+      if (completed > errors.length) done?.()
     })
     onBusy?.(false)
   }
   return (
     <div className="ky-stack">
-      {!pasting && (
-        <div className="ky-options">
-          <label className="qa-b qa-linebtn ky-upload">
-            <FileUp />
-            {compact ? 'Upload file' : label}
-            <input
-              type="file"
-              disabled={pending || pasting || !!clipboard.length}
-              aria-label={label}
-              multiple={multiple}
-              accept={filter}
-              title="Choose, drop or paste files"
-              onPaste={(e) => {
-                if (e.clipboardData.files.length) {
-                  e.preventDefault()
-                  preview(Array.from(e.clipboardData.files))
-                }
-              }}
-              onDrop={(e) => {
-                e.preventDefault()
-                preview(Array.from(e.dataTransfer.files))
-              }}
-              onDragOver={(e) => e.preventDefault()}
-              onChange={(e) => {
-                const files = Array.from(e.target.files ?? [])
-                e.target.value = ''
-                void send(files)
-              }}
-            />
-          </label>
-          {(!compact || progress) && (
-            <span role="status" className="qa-micro">
-              {progress || 'Up to 12 MB per file'}
-            </span>
-          )}
-          {!clipboard.length && !pending && alternative}
-          {!clipboard.length && filter.includes('.txt') && (
-            <Btn
-              className="qa-lean"
-              disabled={pending}
-              onClick={() => {
-                resetValidation()
-                setName(copyName)
-                setPasting(true)
-                onEdit?.(true)
-              }}
-            >
-              {compact
-                ? 'Paste text'
-                : filter.includes('.csv')
-                  ? 'Paste text or CSV'
-                  : 'Paste confirmation text'}
-            </Btn>
-          )}
-        </div>
-      )}
-      {!!clipboard.length && (
-        <div className="ky-stack">
-          <Note>Check these files before saving them in Confluence.</Note>
-          <span className="qa-hint ky-wrap">
-            {clipboard.map((f) => f.name + ' · ' + f.size.toLocaleString() + ' bytes').join('\n')}
-          </span>
-          <div className="ky-options">
-            <Btn disabled={pending} onClick={() => void send(clipboard)}>
-              Save files in Confluence
-            </Btn>
-            <Btn className="qa-lean" disabled={pending} onClick={clearPaste}>
-              Clear files
-            </Btn>
-          </div>
-        </div>
-      )}
-      {pasting && !clipboard.length && (
-        <div className="ky-stack">
-          <Note>Use the original file if signatures or formatting matter.</Note>
-          <Text
-            label="File name"
-            value={name}
-            set={(value) => {
-              resetValidation()
-              setName(value)
-            }}
-            placeholder={filter.includes('.csv') ? 'Record.txt or table.csv' : 'Confirmation.txt'}
-            maxLength={146}
+      <div className="ky-options">
+        <label className={'ky-upload' + (dragging ? ' ky-drag' : '')}>
+          {!compact && !['Upload a file', 'Upload files'].includes(label) && <span>{label}</span>}
+          <input
+            type="file"
+            aria-label={label}
+            multiple={multiple}
             disabled={pending}
+            title={multiple ? 'Choose or drop files' : 'Choose or drop a file'}
+            onDragOver={(e) => {
+              e.preventDefault()
+              if (!e.currentTarget.matches(':disabled')) drag(true)
+            }}
+            onDragLeave={() => drag(false)}
+            onDrop={(e) => {
+              e.preventDefault()
+              drag(false)
+              if (!e.currentTarget.matches(':disabled')) void send(Array.from(e.dataTransfer.files))
+            }}
+            onChange={(e) => {
+              const files = Array.from(e.currentTarget.files ?? [])
+              e.currentTarget.value = ''
+              void send(files)
+            }}
           />
-          <Field label={compact ? 'Document text' : 'Text or table rows'}>
-            <textarea
-              rows={6}
-              value={body}
-              onChange={(e) => {
-                resetValidation()
-                setBody(e.target.value)
-              }}
-              disabled={pending}
-              spellCheck={false}
-            />
-          </Field>
-          <div className="ky-options">
-            <Btn
-              disabled={pending || !body.trim() || !name.trim()}
-              onClick={() => {
-                try {
-                  void send([pastedSource(name, body)])
-                } catch (e) {
-                  report([message(e)])
-                }
-              }}
-            >
-              Save copy in Confluence
-            </Btn>
-            {pending && (
-              <span className="qa-micro" role="status">
-                {progress}
-              </span>
-            )}
-            <Btn className="qa-lean" disabled={pending} onClick={clearPaste}>
-              Discard text
-            </Btn>
-          </div>
-        </div>
-      )}
+        </label>
+        {(!compact || progress) && (
+          <span role="status" className="qa-micro">
+            {progress || 'Or drop here · 12 MB per file'}
+          </span>
+        )}
+        {!pending && alternative}
+      </div>
       <Feedback error={error || failures.join('\n')} />
     </div>
   )

@@ -13,7 +13,6 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { academic, canPlan, today } from '../shared/access'
 import { ensure } from '../shared/errors'
-import { paperCopyName } from '../shared/paste'
 import { distinct, requestPath, reviewPath, rulePath } from '../shared/review'
 import { baseRef, fileLabel, labelAt, type RecordInfo, type Ref, revKey } from '../shared/source'
 import { jobTone, needTitle, type Ticket } from '../shared/work'
@@ -582,14 +581,13 @@ function Reply({ data: d, reload }: Props) {
   const [note, edit] = useState(d.draftNote)
   const [search, find] = useState('')
   const [uploading, upload] = useState(false)
-  const [editing, setEditing] = useState('')
   const [preview, show] = useState<Ref>()
   const { run, error, pending: saving } = useAction()
   const pending = saving || uploading
   const outstanding = d.items.filter((i) => i.ready)
   const prepared = outstanding.filter((i) => i.draft)
   const waiting = d.items.filter((i) => !i.ready)
-  const release = useProtect(note !== d.draftNote || pending || !!editing)
+  const release = useProtect(note !== d.draftNote || pending)
   const save = (item?: string, file?: RecordInfo) =>
     void run(async () => {
       const result = await call('responseDraft', {
@@ -617,86 +615,78 @@ function Reply({ data: d, reload }: Props) {
       {d.note && <Note icon={MessageSquare}>{d.note}</Note>}
       <fieldset className="qa-block ky-reply" disabled={pending}>
         <legend className="ky-sr">Requested files</legend>
-        {outstanding
-          .filter((i) => !editing || editing === i.need.id)
-          .map((i) => {
-            const id = i.need.id
-            const feedback = i.rounds.at(-1)?.review?.reason
-            const label = caption(i)
-            const searching = id === search || !d.upload
-            return (
-              <div key={id} className="qa-col qa-box">
-                <div className="qa-file-tile">
-                  {paper}
-                  <div className="qa-flex qa-col">
-                    <Pair
-                      title={label}
-                      sub={[
-                        i.need.period && period(d) === t.cycle ? termTitle(i.need.period) : '',
-                        feedback || instruction(i),
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    />
-                  </div>
+        {outstanding.map((i) => {
+          const id = i.need.id
+          const feedback = i.rounds.at(-1)?.review?.reason
+          const label = caption(i)
+          const searching = id === search || !d.upload
+          return (
+            <div key={id} className="qa-col qa-box">
+              <div className="qa-file-tile">
+                {paper}
+                <div className="qa-flex qa-col">
+                  <Pair
+                    title={label}
+                    sub={[
+                      i.need.period && period(d) === t.cycle ? termTitle(i.need.period) : '',
+                      feedback || instruction(i),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  />
                 </div>
-                {i.draft ? (
-                  <div className="ky-options">
-                    <Btn className="qa-lean" onClick={() => show(i.draft?.proof)}>
-                      <CheckCircle2 />
-                      {fileLabel(i.draft.record.title)} · {labelAt(i.draft.proof)}
-                    </Btn>
-                    <Btn className="qa-subtle" disabled={pending} onClick={() => save(id)}>
-                      Remove
-                    </Btn>
-                  </div>
-                ) : (
-                  <>
-                    {i.draftChanged && (
-                      <Note tone="qa-issue">
-                        Confluence could not confirm your draft version. Check again before
-                        replacing the record.{' '}
-                        <Btn className="qa-lean" onClick={reload}>
-                          Check saved draft
-                        </Btn>
-                      </Note>
-                    )}
-                    {searching ? (
-                      <>
-                        {d.upload && <Back onClick={() => find('')}>Upload instead</Back>}
-                        <Lookup
-                          upload={false}
-                          initial={i.need.code || i.need.title}
-                          onSelect={(f) => save(id, f)}
-                        />
-                      </>
-                    ) : (
-                      <Upload
-                        compact
-                        onBusy={upload}
-                        onEdit={(open) => setEditing(open ? id : '')}
-                        copyName={
-                          i.need.kind === 'exam'
-                            ? paperCopyName(i.need.code, i.need.period)
-                            : undefined
-                        }
-                        label={'Upload ' + (i.need.code || i.need.title)}
-                        alternative={
-                          <Btn className="qa-lean" onClick={() => find(id)}>
-                            Find existing file
-                          </Btn>
-                        }
-                        onSelect={(f) => save(id, f)}
-                        write={(p) =>
-                          call('responseFile', { ...p, ...link(t), version: t.version, item: id })
-                        }
-                      />
-                    )}
-                  </>
-                )}
               </div>
-            )
-          })}
+              {i.draft ? (
+                <div className="ky-options">
+                  <Btn className="qa-lean" onClick={() => show(i.draft?.proof)}>
+                    <CheckCircle2 />
+                    {fileLabel(i.draft.record.title)} · {labelAt(i.draft.proof)}
+                  </Btn>
+                  <Btn className="qa-subtle" disabled={pending} onClick={() => save(id)}>
+                    Remove
+                  </Btn>
+                </div>
+              ) : (
+                <>
+                  {i.draftChanged && (
+                    <Note tone="qa-issue">
+                      Confluence could not confirm your draft version. Check again before replacing
+                      the record.{' '}
+                      <Btn className="qa-lean" onClick={reload}>
+                        Check saved draft
+                      </Btn>
+                    </Note>
+                  )}
+                  {searching ? (
+                    <>
+                      {d.upload && <Back onClick={() => find('')}>Upload instead</Back>}
+                      <Lookup
+                        upload={false}
+                        initial={i.need.code || i.need.title}
+                        onSelect={(f) => save(id, f)}
+                      />
+                    </>
+                  ) : (
+                    <Upload
+                      compact
+                      onBusy={upload}
+                      label={'Upload ' + (i.need.code || i.need.title)}
+                      alternative={
+                        <Btn className="qa-lean" onClick={() => find(id)}>
+                          Find existing file
+                        </Btn>
+                      }
+                      onSelect={(f) => save(id, f)}
+                      write={(p) =>
+                        call('responseFile', { ...p, ...link(t), version: t.version, item: id })
+                      }
+                    />
+                  )}
+                </>
+              )}
+            </div>
+          )
+        })}
       </fieldset>
       {preview && <Inspect source={preview} close={() => show(undefined)} />}
       {!d.upload && (
@@ -704,7 +694,7 @@ function Reply({ data: d, reload }: Props) {
           For new uploads, ask your administrator to connect a space for department responses.
         </Note>
       )}
-      {!editing && !!waiting.length && (
+      {!!waiting.length && (
         <div className="qa-block">
           <h3>Already sent</h3>
           <div className="qa-table qa-ruleline">
@@ -723,22 +713,20 @@ function Reply({ data: d, reload }: Props) {
           </div>
         </div>
       )}
-      {!editing && (
-        <details className="ky-detail" open={!!d.draftNote}>
-          <summary>Add a note</summary>
-          <Memo
-            label="Message to Academic Planning"
-            value={note}
-            set={edit}
-            limit={1700}
-            disabled={pending}
-          />
-          <Btn className="qa-lean" onClick={() => save()} disabled={pending}>
-            Save note
-          </Btn>
-        </details>
-      )}
-      {!editing && prepared.length > 0 && prepared.length < openItems(t) && (
+      <details className="ky-detail" open={!!d.draftNote}>
+        <summary>Add a note</summary>
+        <Memo
+          label="Message to Academic Planning"
+          value={note}
+          set={edit}
+          limit={1700}
+          disabled={pending}
+        />
+        <Btn className="qa-lean" onClick={() => save()} disabled={pending}>
+          Save note
+        </Btn>
+      </details>
+      {prepared.length > 0 && prepared.length < openItems(t) && (
         <Note icon={Clock3}>
           You can submit {unit(prepared.length, 'file')} now and add the rest later.
         </Note>
@@ -748,37 +736,35 @@ function Reply({ data: d, reload }: Props) {
           Refresh request
         </Btn>
       </Feedback>
-      {!editing && (
-        <Footer>
-          <Btn to={route(t) + '/summary'} className="qa-subtle">
-            Back to request
-          </Btn>
-          <Next
-            icon={Send}
-            disabled={!prepared.length || pending}
-            onClick={() =>
-              void run(async () => {
-                await call('sendResponse', {
-                  ...write(t),
-                  draftVersion: d.draftVersion,
-                  note,
-                  items: prepared.slice(0, 30).map((i) => i.need.id),
-                })
-                release()
-                go(route(t) + '/sent', true)
+      <Footer>
+        <Btn to={route(t) + '/summary'} className="qa-subtle">
+          Back to request
+        </Btn>
+        <Next
+          icon={Send}
+          disabled={!prepared.length || pending}
+          onClick={() =>
+            void run(async () => {
+              await call('sendResponse', {
+                ...write(t),
+                draftVersion: d.draftVersion,
+                note,
+                items: prepared.slice(0, 30).map((i) => i.need.id),
               })
-            }
-          >
-            {prepared.length > 30
-              ? 'Send first 30 files'
-              : prepared.length
-                ? 'Send ' + unit(prepared.length, 'file')
-                : outstanding.length === 1
-                  ? 'Send file'
-                  : 'Send files'}
-          </Next>
-        </Footer>
-      )}
+              release()
+              go(route(t) + '/sent', true)
+            })
+          }
+        >
+          {prepared.length > 30
+            ? 'Send first 30 files'
+            : prepared.length
+              ? 'Send ' + unit(prepared.length, 'file')
+              : outstanding.length === 1
+                ? 'Send file'
+                : 'Send files'}
+        </Next>
+      </Footer>
     </main>
   )
 }

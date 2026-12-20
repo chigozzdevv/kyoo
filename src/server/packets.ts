@@ -3,6 +3,7 @@ import { mapped, outstanding, templateFor } from '../forms/templates'
 import { mapLimit } from '../integrations/http'
 import { present, rawSource, verifyCurrent } from '../integrations/sources'
 import { key } from '../shared/access'
+import { indexOnly } from '../shared/delivery'
 import { changed, ensure, permit } from '../shared/errors'
 import { explanation, type Review } from '../shared/review'
 import { type Proof, ref, refKey, revKey } from '../shared/source'
@@ -150,6 +151,8 @@ export async function dossier(c: Active, id: string): Promise<PacketInfo> {
     basis: p.review,
     frozenAt: p.at,
     institution: p.institution,
+    indexOnly: indexOnly(row.data),
+    channel: row.data.edition.channel,
     template: t?.id,
     blank: p.blank && can(p.blank).record ? p.blank : undefined,
     available,

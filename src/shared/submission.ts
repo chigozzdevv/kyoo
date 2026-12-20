@@ -16,6 +16,7 @@ export type SourceChoice = Sourcing & { record: RecordInfo; changed?: boolean }
 export type AnswerPointer = {
   version: number
   links: string[]
+  attachments?: string[]
   by: string
   at: number
   approved?: AccountProof
@@ -119,6 +120,8 @@ export type PacketInfo = {
   frozenAt: number
   basis: number
   institution: string
+  indexOnly: boolean
+  channel: string
   template?: string
   blank?: Proof
   available: SourceChoice[]

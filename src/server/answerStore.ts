@@ -78,6 +78,8 @@ export async function commitAnswer(
   p.entries[f.id] = {
     version: (prev?.version ?? 0) + 1,
     links,
+    attachments:
+      f.kind === 'attachment' ? [...new Set(answer.citations.map((v) => v.source))] : undefined,
     by: store.actor,
     at: Date.now(),
     approved,

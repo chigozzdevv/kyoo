@@ -75,3 +75,31 @@
 .ky-confirm .ky-actions{display:flex;align-items:center;justify-content:flex-end;gap:18px}
 .ky-confirm button{font:inherit;font-weight:500;cursor:pointer;border:0;background:none;padding:6px}
 .ky-confirm .qa-linebtn{border:1px solid var(--qa-rule,#dde1e5);border-radius:7px;padding:8px 14px}
+
+
+#qa-desk .ky-paper {container-type:inline-size}
+#qa-desk .ky-paper .ky-written{position:absolute;display:block;color:#124e66;line-height:1.12;font-family:Arial,sans-serif;font-weight:500;white-space:pre-wrap;overflow-wrap:anywhere;padding:0;overflow:hidden;text-align:left;border:0;background:none}
+#qa-desk .ky-paper .ky-written:hover{outline:1px solid #3486a8}
+#qa-desk .ky-word{padding:clamp(16px,6cqw,60px);font:clamp(12px,2cqw,16px)/1.5 Arial,sans-serif;overflow-wrap:anywhere;align-self:start;color:#171b20}
+#qa-desk .ky-word.ky-full{min-height:118cqw}
+#qa-desk .ky-word h2{font:700 1.15em/1.4 Arial,sans-serif;margin:0 0 1.25em;letter-spacing:0}
+#qa-desk .ky-word section{padding:.5em}
+#qa-desk .ky-word p{margin:.55em 0}
+#qa-desk .ky-word table{border-collapse:collapse;font-size:.84em}
+#qa-desk .ky-word :is(td,th){border:1px solid #b4bbc0;min-width:50px;padding:4px}
+#qa-desk .ky-pick-answer{display:block;text-align:left;white-space:normal;width:100%;font:inherit}
+#qa-desk .ky-pick-answer span{white-space:pre-wrap;display:block;margin-top:3px;color:#124e66}
+#qa-desk .ky-word .ky-marked{background:#dceff5}
+#qa-desk .ky-table-entry .ky-table input{min-width:108px;max-width:180px;width:100%;border:1px solid var(--qa-rule);padding:5px;border-radius:4px}
+#qa-desk .ky-table-entry .ky-table input[aria-invalid=true]{border-color:var(--qa-error)}
+#qa-desk .ky-table-entry .ky-table select{min-width:110px}
+#qa-desk .ky-table-entry .ky-table th{min-width:75px}
+#qa-desk .ky-table-entry .ky-table th:first-child{min-width:25px}
+#qa-desk .ky-citation {padding:12px 0;border-block-start:1px solid var(--qa-hair)}
+#qa-desk .fx-rail :is(.ky-stack,.qa-label,.qa-name,.ky-scroll,.fx-edit,.qa-select,.fx-rail-title,.ky-detail,.fx-records,.fx-record,.fx-readout),#qa-desk .fx-stage{min-width:0;max-width:100%}
+#qa-desk .fx-rail .fx-field-value,#qa-desk .fx-readout,#qa-desk .fx-rail .qa-micro{overflow-wrap:anywhere}
+#qa-desk .fx-rail .fx-buttons{flex-wrap:wrap}
+#qa-desk .fx-rail .ky-inspect{padding:10px}
+#qa-desk .fx-rail .qa-lean{white-space:normal;text-align:left}
+#qa-desk .fx-reader .fx-paperwell{align-items:flex-start}
+#qa-desk .fx-rail[hidden]{display:none}

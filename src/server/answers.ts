@@ -127,11 +127,10 @@ export const answerMethods = {
     const { packet, t } = await claim(c, p, true)
     const sheet = t?.sheets.find((s) => s.id === p.sheet)
     ensure(sheet, 'Select a mapped section.')
-    const { entries } = await answerSet(
-      c.store,
-      packet,
-      sheet.fields.map((f) => f.id),
-    )
+    const { entries } = await answerSet(c.store, packet, [
+      ...sheet.fields.map((f) => f.id),
+      ...(sheet.fields.some((f) => f.grid?.indices?.includes(-1)) ? ['programme'] : []),
+    ])
     const can = await present(
       c,
       Object.values(entries).flatMap((e) => e.sources),

@@ -213,11 +213,15 @@ export function Overview({ tasks = [], banner }: { tasks?: Attention[]; banner?:
         ? 'All requirements approved'
         : b.waiting
           ? unit(b.waiting, 'requirement') + ' ready to review'
-          : b.open
-            ? unit(b.open, 'open request')
-            : hint(b)
+          : b.gaps
+            ? unit(b.gaps, 'gap')
+            : b.open
+              ? unit(b.open, 'open request')
+              : hint(b)
     if (
       !filed.has(b.id) &&
+      !(b.partial && b.count === b.selected && !b.open && !b.changed && !b.needsAttention) &&
+      !(b.open && !b.changed && !b.gaps && !b.waiting && !b.needsAttention) &&
       !focus.some((t) => t.id === b.id || t.to.startsWith('requests/' + b.id + '/'))
     )
       focus.push({
@@ -225,7 +229,7 @@ export function Overview({ tasks = [], banner }: { tasks?: Attention[]; banner?:
         to,
         title: b.name,
         sub: description(b) + ' · ' + sub,
-        action: b.changed ? 'Recheck' : b.eligible ? 'Prepare' : 'Review',
+        action: b.changed ? 'Recheck' : b.eligible ? 'Prepare' : b.gaps ? 'Check gaps' : 'Review',
       })
     for (const [label, due] of [
       ['Internal review', plannedTarget(b, calendarRows.data ?? [])],
@@ -262,7 +266,7 @@ export function Overview({ tasks = [], banner }: { tasks?: Attention[]; banner?:
     <main className="qa-overview qa-arrive">
       <HomeTitle action={canPlan(auth.roles) && <NewReview />}>Overview</HomeTitle>
       {banner}
-      <ImpactAlert />
+      <ImpactAlert changesOnly />
       <section className="qa-agenda">
         <h2>Needs attention</h2>
         {calendarRows.error && (
@@ -437,9 +441,14 @@ export function Progress({ r, reload }: { r: ReviewView; reload: () => void }) {
         <details className="ky-detail ky-grow">
           <summary>
             {s?.completed
-              ? (limitation ? 'Search coverage · some records need checking' : 'Search coverage') +
+              ? (limitation ? 'Search limitations' : 'Last checked') +
                 ' · ' +
-                new Date(s.completed).toLocaleString('en-GB')
+                new Date(s.completed).toLocaleString('en-GB', {
+                  day: 'numeric',
+                  month: 'short',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })
               : s?.mine
                 ? 'Search progress'
                 : 'Search coverage'}
@@ -538,7 +547,7 @@ export function Summary({
   const heading =
     s.count || r.work.length
       ? s.count + ' of ' + unit(s.selected, 'requirement') + ' approved'
-      : good + ' of ' + unit(n, 'file') + ' matched in Confluence and Jira'
+      : good + ' of ' + unit(n, 'file') + ' matched'
   const planned = canPlan(auth.roles) && writable(r) && !archived
   const short = auth.roles.includes('reviewer')
     ? r.checks.find((c) => batchRows(c).length > 1)
@@ -611,11 +620,15 @@ export function Summary({
                 )
                 const info = task
                   ? who(r, task.assigned) + ' · Due ' + date(task.due)
-                  : (c.count && c.count < c.items.length
-                      ? c.count + ' of ' + c.items.length + ' approved'
-                      : unit(c.items.length, 'file')) +
-                    ' · ' +
-                    (c.rule.method === 'calendar' ? 'Shared university records' : c.rule.proof)
+                  : c.rule.method === 'exam'
+                    ? c.count
+                      ? c.count + ' of ' + unit(c.items.length, 'paper') + ' accepted'
+                      : c.matched + ' of ' + unit(c.items.length, 'paper') + ' matched'
+                    : c.count
+                      ? c.count + ' of ' + unit(c.items.length, 'file') + ' accepted'
+                      : c.rule.method === 'calendar'
+                        ? unit(c.items.length, 'session')
+                        : c.rule.proof
                 const to =
                   task && !archived && ['Received', 'Requested', 'Returned'].includes(c.status)
                     ? requestPath(s.id, task.id)
@@ -684,6 +697,8 @@ export function Summary({
           </Footer>
         ) : (
           progress > 1 &&
+          !s.gaps &&
+          !s.open &&
           short && (
             <Footer extra>
               <span />

@@ -11,7 +11,7 @@ import {
 } from '../shared/directory'
 import { ensure } from '../shared/errors'
 import { requestPath } from '../shared/review'
-import { baseRef, labelAt, type RecordInfo, revKey } from '../shared/source'
+import { baseRef, fileLabel, labelAt, type RecordInfo, revKey } from '../shared/source'
 import { call, Feedback, Loading, type Output, useAction, useDesk, useLoad } from './client'
 import { ProgrammeReviews } from './dashboard'
 import { AssetChoice, AssetDetails, ImportDirectory } from './importDirectory'
@@ -383,7 +383,7 @@ function ProfileView({ profile: p }: { profile: Profile }) {
           s.record ? (
             <Card
               key={revKey(s.record.ref)}
-              title={s.record.title}
+              title={fileLabel(s.record.title)}
               sub={
                 labelAt(s.proof) +
                 ' · ' +
@@ -431,14 +431,16 @@ function Records({ profile }: { profile: Profile }) {
         <Lookup anchor={profile.anchor?.ref} onSelect={show} upload={false} />
       )}
       <Section>Restricted uploads</Section>
-      <Note>
-        These files are stored on the university’s restricted Confluence page. Reviewers can link
-        them to the relevant requirements.
-      </Note>
+      <p className="qa-hint">Saved to the university’s restricted Confluence page.</p>
       <Upload multiple label="Upload files" onSelect={(r) => saved((old) => [r, ...old])} />
       <div>
         {queue.map((r) => (
-          <Card key={revKey(r.ref)} title={r.title} sub={labelAt(r.ref)} onClick={() => show(r)} />
+          <Card
+            key={revKey(r.ref)}
+            title={fileLabel(r.title)}
+            sub={labelAt(r.ref)}
+            onClick={() => show(r)}
+          />
         ))}
       </div>
     </Screen>
@@ -502,14 +504,18 @@ function Timetable({
       <Title sub="Use the approved exam timetable, with one row per course and semester.">
         Exam timetable
       </Title>
-      <Note icon={UploadCloud}>
-        Use a Confluence table, CSV or XLSX. Use these headings for the first seven columns. Core,
-        Exam date and Aliases are optional.
-      </Note>
-      <p className="qa-hint">{scheduleColumns.join(' · ')}</p>
+      {!source && (
+        <details className="ky-detail">
+          <summary>Timetable format</summary>
+          <Note icon={UploadCloud}>
+            Confluence table, CSV or XLSX. The last three columns are optional.
+          </Note>
+          <p className="qa-hint">{scheduleColumns.join(' · ')}</p>
+        </details>
+      )}
       {source ? (
         <div className="ky-stack">
-          <Card title={source.title} sub={labelAt(source.ref)} />
+          <Card title={fileLabel(source.title)} sub={labelAt(source.ref)} />
           {initial ? (
             <Inspect source={source.ref} />
           ) : (

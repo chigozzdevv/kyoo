@@ -206,7 +206,7 @@ function TermStatus({ items }: { items: PresentedItem[] }) {
   if (missing) return <Status value={unit(missing, 'issue')} tone="issue" />
   if (outstanding) return <Status value={outstanding + ' pending'} />
   return n === items.length ? (
-    <Status value={n + ' approved'} tone="ok" />
+    <Status value={n + ' accepted'} tone="ok" />
   ) : matched ? (
     <Status value={unit(matched, 'match', 'matches')} tone="pend" />
   ) : (
@@ -226,7 +226,12 @@ function ExamMatrix({ c, base }: Context) {
         <section className="qa-matrix">
           <div className="qa-matrix-label">
             <h2>
-              {c.count} of {unit(exams.length, 'paper')} approved
+              {c.count
+                ? c.count + ' of ' + unit(exams.length, 'paper') + ' accepted'
+                : exams.filter((i) => i.ready).length +
+                  ' of ' +
+                  unit(exams.length, 'paper') +
+                  ' matched'}
             </h2>
           </div>
           <Grid
@@ -280,7 +285,7 @@ function ExamMatrix({ c, base }: Context) {
   )
 }
 function RequirementActions({ r, c, readOnly, base, reload }: Context) {
-  const { auth, notify } = useDesk()
+  const { auth, notify, go } = useDesk()
   const { error, pending, run } = useAction()
   const reviewing = auth.roles.includes('reviewer')
   const request = r.work.find(
@@ -337,12 +342,18 @@ function RequirementActions({ r, c, readOnly, base, reload }: Context) {
           </Next>
         </Footer>
       )}
-      {matches.length > 0 && reviewing && (
-        <Footer extra>
-          <span className="qa-hint">{unit(matches.length, type)} ready to check</span>
-          <Next to={base + '/batch'}>Review {unit(matches.length, 'match', 'matches')}</Next>
-        </Footer>
-      )}
+      {matches.length > 0 &&
+        reviewing &&
+        (gaps.length || request ? (
+          <Btn className="qa-lean" to={base + '/batch'}>
+            Review {unit(matches.length, 'match', 'matches')}
+          </Btn>
+        ) : (
+          <Footer extra>
+            <span className="qa-hint">{unit(matches.length, type)} ready to check</span>
+            <Next to={base + '/batch'}>Review {unit(matches.length, 'match', 'matches')}</Next>
+          </Footer>
+        ))}
       {n > 0 && n === c.count && !c.reason && !request && reviewing && (
         <Footer extra>
           <span className="qa-hint">{unit(n, type)} accepted</span>
@@ -352,8 +363,8 @@ function RequirementActions({ r, c, readOnly, base, reload }: Context) {
             onClick={() =>
               void run(async () => {
                 await call('approveRequirement', { ...touch(r), check: c.id })
+                go(reviewPath(r.status.id))
                 notify('Requirement approved.')
-                reload()
               })
             }
           >
@@ -504,7 +515,7 @@ function Semester(props: Context & { period: string }) {
           c.rule.title +
           ' · ' +
           unit(items.filter((i) => isAccepted(i.status)).length, 'paper') +
-          ' approved' +
+          ' accepted' +
           (n ? ' · ' + unit(n, 'issue') : '')
         }
       >
@@ -946,7 +957,7 @@ function RecordView(props: Context & { i: PresentedItem }) {
         </div>
         {request && !readOnly ? (
           <Next to={requestPath(r.status.id, request)}>
-            {i.status === 'Received' ? 'Review submission' : 'View request'}
+            {i.status === 'Received' ? 'Review file' : 'View request'}
           </Next>
         ) : eligible && m ? (
           <Next
@@ -969,7 +980,7 @@ function RecordView(props: Context & { i: PresentedItem }) {
               })
             }
           >
-            Approve evidence
+            Accept file
           </Next>
         ) : writable && canPlan(auth.roles) && needsSource(i) ? (
           <Next to={base + '/ask'} icon={Send}>
@@ -1029,7 +1040,6 @@ function Batch({ r, c, base, readOnly, period }: Context & { period?: string }) 
                 <Card
                   title={termTitle(t)}
                   icon={<BoxIcon icon={CalendarDays} />}
-                  sub={series.map((i) => i.course?.code || i.title).join(' · ')}
                   right={<TermStatus items={series} />}
                 />
                 {series.map((i) => {
@@ -1081,7 +1091,7 @@ function Batch({ r, c, base, readOnly, period }: Context & { period?: string }) 
       )}
       <Feedback error={error} pending={pending} />
       <Footer>
-        <span className="qa-hint">{c.count} already approved</span>
+        <span className="qa-hint">{c.count} already accepted</span>
         {auth.roles.includes('reviewer') && !readOnly && available.length > 0 ? (
           <Next
             icon={Check}
@@ -1094,11 +1104,11 @@ function Batch({ r, c, base, readOnly, period }: Context & { period?: string }) 
                   picks: available.map(choice),
                 })
                 go(base)
-                notify(unit(available.length, 'version') + ' approved.')
+                notify(unit(available.length, papers ? 'paper' : 'file') + ' accepted.')
               })
             }
           >
-            Approve {unit(available.length, papers ? 'paper' : 'file')}
+            Accept {unit(available.length, papers ? 'paper' : 'file')}
           </Next>
         ) : (
           <Btn to={base}>Done</Btn>

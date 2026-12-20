@@ -38,11 +38,11 @@ const targets = (m: Monitor) =>
   m.subjects.flatMap((s) => s.checks.filter((v) => v.canAsk).map((v) => ({ s, v })))
 const report = (m: Monitor) =>
   unit(m.rules.length, 'check') + ' across ' + unit(m.subjects.length, 'programme')
-export function ImpactAlert() {
+export function ImpactAlert({ changesOnly = false }: { changesOnly?: boolean }) {
   const { auth } = useDesk()
-  return academic(auth.roles) ? <Banner /> : null
+  return academic(auth.roles) ? <Banner changesOnly={changesOnly} /> : null
 }
-function Banner() {
+function Banner({ changesOnly }: { changesOnly: boolean }) {
   const state = useLoad(() => call('changeMonitor', {}), 'changes')
   if (state.error)
     return (
@@ -53,6 +53,7 @@ function Banner() {
   const m = state.data
   if (!m?.subjects.length) return null
   const ok = m.subjects.every((p) => p.checks.every((c) => c.enough))
+  if (ok && changesOnly) return null
   const missing = targets(m).length
   return (
     <Btn className="qa-newalert" to={path}>

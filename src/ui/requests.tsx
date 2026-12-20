@@ -90,6 +90,7 @@ const status = (t: Ticket) =>
         ? t.status
         : unit(openItems(t), 'file') + ' pending'
 function instruction({ need }: Entry) {
+  if (need.reason === 'The review team has not found this record.') return ''
   if (need.kind !== 'exam') return need.reason
   if (/duplicate/i.test(need.reason)) return 'The original duplicates another paper.'
   if (/session does not match/i.test(need.reason)) {
@@ -550,7 +551,9 @@ function Task(props: Props) {
         ) : respond ? (
           <Next to={route(t) + '/reply'}>
             {t.status === 'Changes requested'
-              ? 'Replace returned files'
+              ? openItems(t) === 1
+                ? 'Replace returned file'
+                : 'Replace returned files'
               : openItems(t) === 1
                 ? 'Provide file'
                 : 'Provide files'}
@@ -621,22 +624,28 @@ function Reply({ data: d, reload }: Props) {
           const feedback = i.rounds.at(-1)?.review?.reason
           const label = caption(i)
           const searching = id === search || !d.upload
+          const repeat =
+            outstanding.length === 1 && label === title(d) && t.status !== 'Changes requested'
+          const detail = [
+            i.need.period && period(d) === t.cycle && i.need.kind === 'exam'
+              ? termTitle(i.need.period)
+              : '',
+            i.draft ? '' : feedback || (d.note && i.need.kind !== 'exam' ? '' : instruction(i)),
+          ]
+            .filter(Boolean)
+            .join(' · ')
           return (
             <div key={id} className="qa-col qa-box">
-              <div className="qa-file-tile">
-                {paper}
-                <div className="qa-flex qa-col">
-                  <Pair
-                    title={label}
-                    sub={[
-                      i.need.period && period(d) === t.cycle ? termTitle(i.need.period) : '',
-                      i.draft ? '' : feedback || instruction(i),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  />
+              {repeat ? (
+                detail && <span className="qa-hint">{detail}</span>
+              ) : (
+                <div className="qa-file-tile">
+                  {paper}
+                  <div className="qa-flex qa-col">
+                    <Pair title={label} sub={detail} />
+                  </div>
                 </div>
-              </div>
+              )}
               {i.draft ? (
                 <div className="ky-options">
                   <Btn className="qa-lean" onClick={() => show(i.draft?.proof)}>
@@ -960,7 +969,7 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
         <Note icon={MessageSquare}>Requested change · {previous.reason}</Note>
       )}
       {latest?.note && <Note icon={MessageSquare}>{latest.note}</Note>}
-      {!latest && <Note>{instruction(i)}</Note>}
+      {!latest && instruction(i) && <Note>{instruction(i)}</Note>}
       {info && (
         <div className="qa-block qa-comparison" ref={preview}>
           {!view && (

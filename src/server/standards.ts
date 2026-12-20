@@ -25,7 +25,7 @@ type Draft = {
   retrieved: string
 }
 const helper =
-  'Extract at most 12 normative checks as {"rules":[{"title":"","definition":"","proof":"","applies":"","exception":"","location":1,"clause":"","quote":"","checks":[""]}]}. Each location is the supplied integer part. Each quote must be an exact contiguous passage of 8 to 500 characters from that part. Every other string must be concise, under 180 characters. If scope is unclear use "Confirm the applicable scope". A blank exception means none is explicit. No invented tests or numbers.'
+  'Extract at most 12 normative checks as {"rules":[{"title":"","definition":"","proof":"","applies":"","exception":"","location":1,"clause":"","quote":"","checks":[""]}]}. Each location is the supplied integer part. Each quote must be an exact contiguous passage of 8 to 500 characters from that part. Fill clause with the nearest heading or a short exact phrase from the quote. Provide a definition of at least eight characters. Keep other strings nonempty and below 180 characters, except exception. Checks may be an empty array. Preserve number words and digits exactly as written in the quote. If scope is unclear use "Confirm the applicable scope". A blank exception means none is explicit. No invented tests or numbers.'
 const revision = z.number().int().positive()
 async function previous(c: Active, ed: Edition) {
   if (ed.private && ed.rev > 1) {

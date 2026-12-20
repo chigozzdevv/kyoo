@@ -101,6 +101,18 @@ function instruction({ need }: Entry) {
 }
 const caption = (i: Entry) =>
   i.need.code ? needTitle(i.need) : [i.need.title, i.need.period].filter(Boolean).join(' · ')
+function RequestNote({ data }: { data: Dossier }) {
+  if (!data.note) return null
+  const returned =
+    data.items.length === 1 && data.items[0].rounds.at(-1)?.review?.decision === 'returned'
+  if (!returned) return <Note icon={MessageSquare}>{data.note}</Note>
+  return (
+    <details className="ky-detail">
+      <summary>Original request</summary>
+      <Note icon={MessageSquare}>{data.note}</Note>
+    </details>
+  )
+}
 function JiraLink({ t }: { t: Ticket }) {
   const { origin } = useDesk()
   return t.requestKey ? (
@@ -476,6 +488,9 @@ function Task(props: Props) {
   const { data: d } = props
   const { auth } = useDesk()
   const t = d.info
+  const single = d.items.length === 1
+  const last = single ? d.items[0].rounds.at(-1) : undefined
+  const feedback = last?.review?.decision === 'returned' && last.review.reason
   const respond = d.respond && d.items.some((i) => i.ready)
   const pending =
     d.staff &&
@@ -499,52 +514,66 @@ function Task(props: Props) {
       >
         {t.rule}
       </Title>
-      {d.note && <Note icon={MessageSquare}>{d.note}</Note>}
-      <div className="qa-table qa-ruleline">
-        {d.items.map((i) => {
-          const latest = i.rounds.at(-1)
-          const response = latest?.review?.decision
-          const mine = latest?.mine && d.separate
-          return (
-            <Card
-              key={i.need.id}
-              title={caption(i)}
-              sub={
-                (response === 'returned' && latest?.review?.reason) ||
-                (!latest
-                  ? instruction(i)
-                  : latest?.record && latest.proof
-                    ? fileLabel(latest.record.title) + ' · ' + labelAt(latest.proof)
-                    : undefined)
-              }
-              right={
-                response === 'accepted' ? (
-                  <Status value="Accepted" tone="ok" />
-                ) : t.phase === 'withdrawn' ? (
-                  <Status value="Withdrawn" />
-                ) : response === 'returned' ? (
-                  <Status value="Changes requested" tone="issue" />
-                ) : latest ? (
-                  <Status
-                    value={d.staff && mine ? 'Another reviewer needed' : 'Awaiting review'}
-                    tone="pend"
-                  />
-                ) : (
-                  <Status value="Waiting for file" />
-                )
-              }
-              to={route(t) + '/entry/' + i.need.id}
-            />
-          )
-        })}
-      </div>
+      {feedback && <Note icon={MessageSquare}>{feedback}</Note>}
+      <RequestNote data={d} />
+      {single && !last && caption(d.items[0]) === t.rule ? (
+        !d.note && instruction(d.items[0]) && <Note>{instruction(d.items[0])}</Note>
+      ) : single && last?.record && last.proof ? (
+        <Btn className="qa-replacement" to={route(t) + '/entry/' + d.items[0].need.id}>
+          {paper}
+          <Pair title={fileLabel(last.record.title)} sub={labelAt(last.proof)} />
+          <span className="qa-work-link">{pending ? 'Review file' : 'View history'}</span>
+          <Chevron />
+        </Btn>
+      ) : (
+        <div className="qa-table qa-ruleline">
+          {d.items.map((i) => {
+            const latest = i.rounds.at(-1)
+            const response = latest?.review?.decision
+            const mine = latest?.mine && d.separate
+            return (
+              <Card
+                key={i.need.id}
+                title={caption(i)}
+                sub={
+                  (response === 'returned' && latest?.review?.reason) ||
+                  (!latest
+                    ? instruction(i)
+                    : latest?.record && latest.proof
+                      ? fileLabel(latest.record.title) + ' · ' + labelAt(latest.proof)
+                      : undefined)
+                }
+                right={
+                  response === 'accepted' ? (
+                    <Status value="Accepted" tone="ok" />
+                  ) : t.phase === 'withdrawn' ? (
+                    <Status value="Withdrawn" />
+                  ) : response === 'returned' ? (
+                    <Status value="Changes requested" tone="issue" />
+                  ) : latest ? (
+                    <Status
+                      value={d.staff && mine ? 'Another reviewer needed' : 'Awaiting review'}
+                      tone="pend"
+                    />
+                  ) : (
+                    <Status value="Waiting for file" />
+                  )
+                }
+                to={route(t) + '/entry/' + i.need.id}
+              />
+            )
+          })}
+        </div>
+      )}
       <Footer>
-        <span className="qa-hint">
-          {t.phase === 'withdrawn'
-            ? 'Request withdrawn'
-            : t.accepted + ' of ' + unit(t.total, 'file') + ' accepted'}
-        </span>
-        {pending ? (
+        {!single && (
+          <span className="qa-hint">
+            {t.phase === 'withdrawn'
+              ? 'Request withdrawn'
+              : t.accepted + ' of ' + unit(t.total, 'file') + ' accepted'}
+          </span>
+        )}
+        {pending && !(single && last?.record && last.proof) ? (
           <Next to={route(t) + '/entry/' + pending.need.id}>
             {pending.need.code ? 'Review ' + pending.need.code : 'Review file'}
           </Next>
@@ -616,7 +645,7 @@ function Reply({ data: d, reload }: Props) {
       >
         {t.status === 'Changes requested' ? 'Changes requested' : title(d)}
       </Title>
-      {d.note && <Note icon={MessageSquare}>{d.note}</Note>}
+      <RequestNote data={d} />
       <fieldset className="qa-block ky-reply" disabled={pending}>
         <legend className="ky-sr">Requested files</legend>
         {outstanding.map((i) => {

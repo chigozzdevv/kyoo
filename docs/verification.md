@@ -40,9 +40,12 @@ On the private development site, the Banking and Finance exercise covered all 24
 | Check certification | The contributor submitted four unsigned PDFs. The reviewer opened each file and returned it for signature and stamp. The contributor saw Changes requested for both staff lists, the student register and the staff development record. |
 | Add files from the checklist | The reviewer chose 23 PDFs in one selection. Confluence saved 23, matching completed and 19 requirements became ready to review. No decisions were made by matching. |
 | Compare records | The reviewer checked five calendar years, 40 courses against the teaching timetable, 54 core papers against 54 marking schemes, and the remaining student, assessment, staff, research, quality and budget evidence. The last payroll total agreed with the budget. |
-| Reload the saved review | Twenty requirements were approved. Four remained returned. The full checklist stays open for certification. The original search recorded one Teamwork Graph page without readable text. The inspected PDFs were readable. |
+| Check the filing gate | At 20 of 24, the four requests were still open for certification. The original search recorded one Teamwork Graph page without readable text. The inspected PDFs were readable. |
+| Resubmit the four files | The contributor selected the participant-certified exercise PDFs with the system picker. Each request showed a second version and retained its original response. |
+| Verify each replacement | The reviewer opened all seven pages and checked the dated exercise marks. The two lists covered eight academic and three support staff. The register contained 48 distinct matriculation numbers across four levels. The development record covered both groups for three sessions. |
+| Reload both accounts | The reviewer saw all 24 requirements approved, including 30 of 30 exam papers. The contributor saw all four requests closed and zero requests open. |
 
-Retain the four open requests until the department returns certified copies. Check each replacement version and certification before approval. This exercise ends before final preparation and filing.
+Opening Prepare submission created the first evidence version with 59 source records. The August 2025 Self-Study Form initially showed 126 answers to review. Checklist approval alone did not authorise filing.
 
 ## Earlier exam-only PDF exercise
 

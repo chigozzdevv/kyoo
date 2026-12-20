@@ -24,6 +24,14 @@ export class Checks {
     readonly tenant: string,
     private execute: Query,
   ) {}
+  async exists(bucket: Bucket, operation: unknown, audience: string, now = Date.now()) {
+    const id = digest([this.tenant, bucket, audience, operation])
+    const [item] = await this.execute(
+      'SELECT entry_id FROM kyoo_checks WHERE tenant=? AND bucket=? AND entry_id=? AND expires>?',
+      [this.tenant, bucket, id, now],
+    )
+    return Boolean(item)
+  }
   async save<T>(
     bucket: Bucket,
     operation: unknown,

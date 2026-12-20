@@ -5,6 +5,7 @@ import { submissionEvents } from './deadlines'
 import { digest } from './journal'
 
 export type Reminder = {
+  signal?: import('./sourceEvents').SourceSignal
   type: 'action' | 'received' | 'reminder' | 'due' | 'overdue' | 'change' | 'standard'
   review: string
   work?: string

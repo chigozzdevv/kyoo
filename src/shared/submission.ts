@@ -25,7 +25,14 @@ export type AnswerPointer = {
   choice?: string
   bytes: number
 }
-export type Entry = { answer: Answer; sources: Proof[]; approved?: AccountProof; ai?: boolean }
+export type Statement = { source: number; claim: string; quote: string }
+export type Entry = {
+  answer: Answer
+  sources: Proof[]
+  approved?: AccountProof
+  ai?: boolean
+  statements?: Statement[]
+}
 export const method = z.enum(['Email', 'Portal', 'Print', 'Other'])
 export type FilingMethod = z.infer<typeof method>
 export const processKinds = [

@@ -4,7 +4,7 @@ import { lookup, normalized } from '../shared/directory'
 import { ensure } from '../shared/errors'
 import type { Review } from '../shared/review'
 import { type AccountProof, type Proof, revKey } from '../shared/source'
-import type { Entry, Packet } from '../shared/submission'
+import type { Entry, Packet, Statement } from '../shared/submission'
 import { invalidate } from './binder'
 import { digest, type Journal, type Revision } from './journal'
 
@@ -67,13 +67,18 @@ export async function commitAnswer(
   answer: Answer,
   sources: Proof[],
   approved?: AccountProof,
+  statements?: Statement[],
 ) {
   const p = packet.data
   const prev = p.entries[f.id]
-  const action = approved ? 'Approved answer' : 'Saved correction'
+  const action = approved
+    ? 'Approved answer'
+    : statements
+      ? 'Saved assisted draft'
+      : 'Saved correction'
   invalidate(p, t, [f.id])
   const ai = p.assisted?.includes(f.id)
-  const entry: Entry = { answer, sources, approved, ai }
+  const entry: Entry = { answer, sources, approved, ai, statements }
   const links = [...new Set(sources.map(revKey))]
   p.entries[f.id] = {
     version: (prev?.version ?? 0) + 1,

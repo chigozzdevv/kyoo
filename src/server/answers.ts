@@ -27,7 +27,7 @@ import { invalidate } from './binder'
 import { type Active, active, endpoint } from './context'
 import { stamp } from './decisions'
 import { digest } from './journal'
-import { claim, ensureUnchanged, packetInput, savePacket, writable } from './packets'
+import { claim, ensureUnchanged, packetInput, writable } from './packets'
 import { blankSection, questionnaire } from './questionnaire'
 import { reviewer } from './reviews'
 import { table } from './timetable'
@@ -146,7 +146,11 @@ export const answerMethods = {
       const c = reviewer(ctx)
       const { t } = await claim(c, p, true)
       const f = getField(t, p.field)
-      return c.store.history('answer', answerId(p.id, f.id), p.before)
+      const changes = await c.store.history('answer', answerId(p.id, f.id), p.before)
+      return changes.map((item) => ({
+        ...item,
+        by: c.cfg.members.find((m) => m.id === item.by)?.name ?? 'Former member',
+      }))
     },
   ),
   formRevision: endpoint(
@@ -288,6 +292,10 @@ export const answerMethods = {
         t && f.kind === 'narrative' && applies(f, answersOf(info)) && f.id !== 'disclosure',
         'Select an applicable narrative answer.',
       )
+      ensure(
+        !p.answer.na && !p.answer.rows.length && !p.answer.value,
+        'Start with a blank response. Save any existing wording first.',
+      )
       const proofs = selectedProofs(docs, p.answer)
       const text = await verifiedPassages(c, proofs, p.answer.citations)
       ensure(
@@ -333,8 +341,10 @@ export const answerMethods = {
       info.assisted = distinct([...(info.assisted ?? []), f.id])
       invalidate(info, t, ['usedAI'])
       await verifyCurrent(c, proofs)
-      const saved = await savePacket(c, packet, 'Assisted drafting · ' + f.id, p.op)
-      return { ...saved, proposed }
+      const generated = { ...p.answer, value: proposed.map((s) => s.claim).join(' ') }
+      factCheck(f, generated, text)
+      await ensureUnchanged(c, packet)
+      return commitAnswer(c.store, packet, t, f, p.op, generated, proofs, undefined, proposed)
     },
   ),
 }

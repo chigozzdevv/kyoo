@@ -13,6 +13,8 @@ import {
 } from '../shared/review'
 import { type Ref, revKey, type SourceData } from '../shared/source'
 import type { Rule } from '../shared/standards'
+import { evaluateCredits } from './credits'
+import { considers, improvement, interpretAI } from './criteria'
 import { currentRules, periodId } from './expectations'
 
 const session = /\b((?:19|20)\d\d)\s*[/–—-]\s*((?:19|20)?\d\d)\b(?!\s*[/–—-]\s*\d)/g
@@ -290,9 +292,25 @@ const phrases: Partial<Record<Rule['method'], RegExp>> = {
   improvement:
     /\b(?:continuous improvement|intervention|improvement action|reassess(?:ed|ment))\b/i,
 }
-export function possiblyRelevant(rule: Rule, item: Expected, s: SourceData) {
+export function possiblyRelevant(rule: Rule, item: Expected, s: SourceData, p?: Programme) {
   const text = s.title + ' ' + s.document.parts.slice(0, 3).join(' ').slice(0, 11000)
   if (item.kind === 'calendar' && !sameSession(text, item.period)) return false
+  if (item.courseCode && !hasCode(text, item.courseCode)) return false
+  if (rule.policy)
+    return (
+      /\b(?:credit map|semester factor|category|semester credit hours)\b/i.test(text) &&
+      (!p || [p.code, p.name, ...p.aliases].some((n) => words(text, n)))
+    )
+  if (rule.impact)
+    return Boolean(
+      considers(rule, text) && (!p || [p.code, p.name, ...p.aliases].some((n) => words(text, n))),
+    )
+  if (
+    rule.method === 'breakdown' &&
+    /\b(?:campus|cohort|location)\b/i.test(text) &&
+    /\b(?:retention|completion|progression|results?)\b/i.test(text)
+  )
+    return true
   if (item.kind === 'baseline')
     return (
       !item.missing && /\b(?:exam|examination)(?:ination)? (?:time-?table|schedule)\b/i.test(text)
@@ -357,6 +375,46 @@ export function assess(
   }
   if (item.kind === 'baseline')
     return result('question', item.target || 'Verify the approved baseline.', [], location)
+  const named = p && [p.code, p.name, ...p.aliases].some((n) => words(text, n))
+  if (p && rule.policy && item.kind !== 'additional')
+    return evaluateCredits(s.document, p, rule.policy)
+  if (p && !named && /(?:^|\n)\s*(?:programme|program)(?: name| code)?\s*[:=]\s*\S+/i.test(text))
+    return result(
+      'wrong',
+      'The programme named in the record does not match this review. Check the award or add a verified alias.',
+      [],
+      location,
+    )
+  if (item.courseCode) {
+    if (!hasCode(text, item.courseCode))
+      return result(
+        'wrong',
+        'The required course code ' +
+          item.courseCode +
+          ' is missing. Check this record against the approved schedule.',
+        [],
+        location,
+      )
+    points.push('Course code · ' + item.courseCode)
+    const [session, semester] = item.period.split(' · ')
+    if (session && sessionMarks(text).length && !sameSession(text, session))
+      return result('wrong', 'The session does not match ' + session + '.', points, location)
+    if (session && sameSession(text, session)) points.push('Academic session · ' + session)
+    if (semester && words(text, semester)) points.push('Semester · ' + semester)
+  }
+  const ai = interpretAI(rule, s.document.parts, Boolean(named))
+  if (ai && item.kind !== 'additional') return ai
+  if (rule.method === 'improvement') return improvement(s.document.parts)
+  if (rule.method === 'breakdown') {
+    if (!/\b(?:campus|location|unit|cohort|modality|population|disaggregated)\b/i.test(text))
+      return result(
+        'question',
+        'Only aggregate evidence is visible. Supply the required location, population and period breakdowns before approval.',
+        points,
+        location,
+      )
+    points.push('A breakdown is mentioned. Verify the required units and cohorts.')
+  }
   if (rule.method === 'staff' || rule.method === 'signed') {
     const missing: string[] = []
     for (const [label, re] of [
@@ -464,7 +522,7 @@ export function matchSource(r: Review, s: SourceData, trace: Trace) {
     const consider =
       rule.method === 'exam' && intended
         ? [intended]
-        : check.items.filter((i) => !i.course && possiblyRelevant(rule, i, s))
+        : check.items.filter((i) => !i.course && possiblyRelevant(rule, i, s, r.profile))
     for (const item of consider) {
       if (item.accepted?.matches.includes(revKey(s.proof))) continue
       if (

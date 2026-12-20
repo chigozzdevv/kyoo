@@ -1,0 +1,160 @@
+import type { Assessment } from '../shared/review'
+import type { Rule } from '../shared/standards'
+
+type Signal = [string, RegExp]
+type EvidenceTest = { relevant: RegExp; signals: Signal[] }
+const rubric = /\b(?:rubric|marking scheme|grading|assessment (?:criteria|matrix))\b/i
+const syllabus =
+  /\b(?:course (?:outline|content|syllabus)|syllab(us|i)|curriculum map|module handbook)\b/i
+const ai = /\b(?:AI|artificial intelligence|ML|machine learning|neural (?:networks?|models?))\b/i
+const scopes: Record<string, EvidenceTest> = {
+  'ai-design': {
+    relevant: rubric,
+    signals: [
+      ['AI methods', ai],
+      [
+        'Project or complex problem',
+        /\b(?:complex|capstone|final.project|final.year|integrative project)\b/i,
+      ],
+      ['Design', /\bdesign\w*\b/i],
+      ['Implementation', /\b(?:implement\w*|build\w*|prototype)\b/i],
+      [
+        'Evaluation of the solution',
+        /\b(?:evaluation of (?:the )?(?:solution|model|system|performance)|(?:model|solution|system|performance) evaluation|evaluat\w* (?:the |an? |their )?(?:ai |trained )?(?:model|solution|system|performance)|benchmark\w*|validation metrics|test (?:the )?model|performance metrics|accuracy against)\b/i,
+      ],
+    ],
+  },
+  'ai-ops': {
+    relevant: syllabus,
+    signals: [
+      ['AI systems', ai],
+      ['Architecture', /\barchitectur\w*\b/i],
+      [
+        'Infrastructure',
+        /\b(?:infrastructure|compute clusters?|accelerators?|cloud compute|distributed training)\b/i,
+      ],
+      [
+        'Operations',
+        /\b(?:ml[ -]?ops|ai[ -]?ops|machine learning operations|ai operations|operational monitoring|model monitoring|production operations|production deployment)\b/i,
+      ],
+      [
+        'Workflows',
+        /\b(?:work[ -]?flows?|pipelines?|continuous (?:deployment|integration|delivery))\b/i,
+      ],
+    ],
+  },
+  'ai-safe': {
+    relevant: /\b(?:ethics?|ethical|responsible AI|AI safety)\b/i,
+    signals: [
+      ['AI', ai],
+      ['Security', /\b(?:security|secure|adversarial)\b/i],
+      ['Ethics', /\bethic\w*\b/i],
+      ['Responsibility', /\b(?:responsib\w*|accountab\w*|fairness|bias mitigation)\b/i],
+    ],
+  },
+  'ai-practice': {
+    relevant:
+      /\b(?:application (?:area|domain)|applied AI|project brief|case study|field project)\b/i,
+    signals: [
+      ['AI', ai],
+      [
+        'Application area',
+        /\b(?:(?:application (?:area|domain)|industry|sector)\s*[:–-]\s*[a-z]{4,}|healthcare|agricultur\w*|robotics|finance|transport\w*|biomedic\w*|manufacturing|energy)\b/i,
+      ],
+      [
+        'Applied task',
+        /\b(?:students? (?:will |shall |must )?|build |classif\w*|predict\w*|implement\w*|detect\w*|optimi[sz]\w*)/i,
+      ],
+    ],
+  },
+}
+export function considers(rule: Rule, text: string) {
+  return rule.impact === 'cac-ai-2027' && scopes[rule.id]?.relevant.test(text)
+}
+function supported(text: string, re: RegExp) {
+  return text
+    .split(/[.;\n]/)
+    .some(
+      (s) =>
+        re.test(s) &&
+        !/\b(?:no|not|not yet|without|lacks?|omit\w*|missing|exclude\w*|pending|tbd)\b/i.test(s),
+    )
+}
+export function interpretAI(rule: Rule, parts: string[], subject: boolean): Assessment | undefined {
+  const test = scopes[rule.id]
+  if (!test || rule.impact !== 'cac-ai-2027') return
+  const text = parts.join('\n')
+  const index = parts.findIndex((part) => test.relevant.test(part))
+  const location = index < 0 ? 'Document' : 'Part ' + (index + 1)
+  const points: string[] = [],
+    missing: string[] = []
+  if (index < 0) missing.push(rule.proof)
+  for (const [name, re] of test.signals) {
+    const n = parts.findIndex((s) => supported(s, re))
+    if (n < 0) missing.push(name)
+    else points.push(name + ' · Part ' + (n + 1))
+  }
+  if (!subject || !ai.test(text))
+    return {
+      location,
+      points,
+      result: 'question',
+      reason: 'Verify the exact programme and AI context before relying on this evidence.',
+    }
+  if (missing.length)
+    return {
+      location,
+      points,
+      result: 'question',
+      reason:
+        'Check for missing coverage of ' +
+        missing.join(', ') +
+        '. Cite the relevant portion or request updated evidence.',
+    }
+  return {
+    location,
+    points,
+    result: 'match',
+    reason:
+      'The source identifies the programme and addresses each topic. Review the cited parts and confirm the depth of coverage.',
+  }
+}
+export function improvement(parts: string[]): Assessment {
+  const text = parts.join('\n')
+  const points: string[] = []
+  const missing: string[] = []
+  const ratio = (label: RegExp, name: string) => {
+    const hit = text.match(label)
+    if (!hit) return
+    const [a, b] = [Number(hit[1]), Number(hit[2])]
+    if (a > b || b <= 0 || !Number.isSafeInteger(a) || !Number.isSafeInteger(b)) return
+    const percent = (a * 100) / b
+    points.push(name + ' · ' + a + ' / ' + b + ' = ' + Number(percent.toFixed(3)) + '%')
+    return percent
+  }
+  const before = ratio(
+    /(?:baseline|initial|before|first measurement)[^0-9\n]{0,45}(\d+)\s*(?:\/|of|out of)\s*(\d+)/i,
+    'Initial measurement',
+  )
+  const after = ratio(
+    /(?:follow[- ]?up|subsequent|after|second measurement|reassessment)[^0-9\n]{0,45}(\d+)\s*(?:\/|of|out of)\s*(\d+)/i,
+    'Subsequent measurement',
+  )
+  const target = text.match(/\btarget\s*(?::|of|is|=)?\s*(\d+(?:\.\d+)?)\s*%/i)
+  if (target && Number(target[1]) <= 100) points.push('Local target · ' + target[1] + '%')
+  if (!/\boutcome\s*(?:[A-Z0-9]+|:)/i.test(text)) missing.push('defined student outcome')
+  if (before === undefined) missing.push('initial measurement')
+  if (!/\b(?:action taken|intervention|implemented|introduced|revised|redesigned)\b/i.test(text))
+    missing.push('implemented action')
+  if (after === undefined) missing.push('follow-up measurement')
+  if (before !== undefined && after !== undefined)
+    points.push('Change · ' + Number((after - before).toFixed(3)) + ' percentage points')
+  return {
+    result: 'question',
+    points,
+    reason: missing.length
+      ? 'Identify the ' + missing.join(', ') + '. Record any outstanding measurement explicitly.'
+      : 'Confirm the outcome, comparable cohorts, dates, decision and action. A change alone cannot establish causation.',
+    location: 'Assessment and action record',
+  }
+}

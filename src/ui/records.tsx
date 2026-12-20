@@ -300,20 +300,22 @@ export function Inspect({
           )
         }
       >
-        <span title={row.title}>
+        <span title={fileLabel(row.title)}>
           {fileLabel(row.title)} · {labelAt(row.ref)}
         </span>
       </Section>
       {d.first && (
-        <Suspense fallback={<span role="status">Opening PDF…</span>}>
-          <PdfReader
-            key={revKey(row.proof) + row.proof.sha}
-            first={d.first}
-            proof={row.proof}
-            name={fileLabel(row.title)}
-            start={initialPart}
-          />
-        </Suspense>
+        <div className="ky-document">
+          <Suspense fallback={<span role="status">Opening PDF…</span>}>
+            <PdfReader
+              key={revKey(row.proof) + row.proof.sha}
+              first={d.first}
+              proof={row.proof}
+              name={fileLabel(row.title)}
+              start={initialPart}
+            />
+          </Suspense>
+        </div>
       )}
       {d.issue && <Note>{d.issue}</Note>}
       {d.text && <div className="ky-wrap ky-text">{d.text}</div>}

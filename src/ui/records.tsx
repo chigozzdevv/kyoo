@@ -134,6 +134,8 @@ export function Upload({
   accept,
   label = 'Upload a file',
   compact = false,
+  copyName = '',
+  onEdit,
   onBusy,
   alternative,
 }: {
@@ -143,6 +145,8 @@ export function Upload({
   done?: () => void
   label?: string
   compact?: boolean
+  copyName?: string
+  onEdit?: (editing: boolean) => void
   onBusy?: (busy: boolean) => void
   alternative?: ReactNode
   accept?: string
@@ -161,6 +165,7 @@ export function Upload({
       .join(',')
   function clearPaste() {
     setPasting(false)
+    onEdit?.(false)
     setName('')
     setBody('')
     hold([])
@@ -170,6 +175,7 @@ export function Upload({
     try {
       checkSelection(files, multiple, filter)
       hold(files)
+      onEdit?.(true)
       report([])
     } catch (e) {
       report([message(e)])
@@ -211,51 +217,61 @@ export function Upload({
   }
   return (
     <div className="ky-stack">
-      <div className="ky-options">
-        <label className="qa-b qa-linebtn ky-upload">
-          <FileUp />
-          {compact ? 'Upload file' : label}
-          <input
-            type="file"
-            disabled={pending || pasting || !!clipboard.length}
-            aria-label={label}
-            multiple={multiple}
-            accept={filter}
-            title="Choose, drop or paste files"
-            onPaste={(e) => {
-              if (e.clipboardData.files.length) {
+      {!pasting && (
+        <div className="ky-options">
+          <label className="qa-b qa-linebtn ky-upload">
+            <FileUp />
+            {compact ? 'Upload file' : label}
+            <input
+              type="file"
+              disabled={pending || pasting || !!clipboard.length}
+              aria-label={label}
+              multiple={multiple}
+              accept={filter}
+              title="Choose, drop or paste files"
+              onPaste={(e) => {
+                if (e.clipboardData.files.length) {
+                  e.preventDefault()
+                  preview(Array.from(e.clipboardData.files))
+                }
+              }}
+              onDrop={(e) => {
                 e.preventDefault()
-                preview(Array.from(e.clipboardData.files))
-              }
-            }}
-            onDrop={(e) => {
-              e.preventDefault()
-              preview(Array.from(e.dataTransfer.files))
-            }}
-            onDragOver={(e) => e.preventDefault()}
-            onChange={(e) => {
-              const files = Array.from(e.target.files ?? [])
-              e.target.value = ''
-              void send(files)
-            }}
-          />
-        </label>
-        {(!compact || progress) && (
-          <span role="status" className="qa-micro">
-            {progress || 'Up to 12 MB per file'}
-          </span>
-        )}
-        {!pasting && !clipboard.length && !pending && alternative}
-        {!pasting && !clipboard.length && filter.includes('.txt') && (
-          <Btn className="qa-lean" disabled={pending} onClick={() => setPasting(true)}>
-            {compact
-              ? 'Paste text'
-              : filter.includes('.csv')
-                ? 'Paste text or CSV'
-                : 'Paste confirmation text'}
-          </Btn>
-        )}
-      </div>
+                preview(Array.from(e.dataTransfer.files))
+              }}
+              onDragOver={(e) => e.preventDefault()}
+              onChange={(e) => {
+                const files = Array.from(e.target.files ?? [])
+                e.target.value = ''
+                void send(files)
+              }}
+            />
+          </label>
+          {(!compact || progress) && (
+            <span role="status" className="qa-micro">
+              {progress || 'Up to 12 MB per file'}
+            </span>
+          )}
+          {!clipboard.length && !pending && alternative}
+          {!clipboard.length && filter.includes('.txt') && (
+            <Btn
+              className="qa-lean"
+              disabled={pending}
+              onClick={() => {
+                setName(copyName)
+                setPasting(true)
+                onEdit?.(true)
+              }}
+            >
+              {compact
+                ? 'Paste text'
+                : filter.includes('.csv')
+                  ? 'Paste text or CSV'
+                  : 'Paste confirmation text'}
+            </Btn>
+          )}
+        </div>
+      )}
       {!!clipboard.length && (
         <div className="ky-stack">
           <Note>Check these files before saving them in Confluence.</Note>
@@ -266,7 +282,7 @@ export function Upload({
             <Btn disabled={pending} onClick={() => void send(clipboard)}>
               Save files in Confluence
             </Btn>
-            <Btn className="qa-lean" disabled={pending} onClick={() => hold([])}>
+            <Btn className="qa-lean" disabled={pending} onClick={clearPaste}>
               Clear files
             </Btn>
           </div>
@@ -274,10 +290,7 @@ export function Upload({
       )}
       {pasting && !clipboard.length && (
         <div className="ky-stack">
-          <Note>
-            Kyoo will save a new text copy in restricted Confluence storage. Use the original file
-            for signatures, page numbers and formatting.
-          </Note>
+          <Note>Use the original file if signatures or formatting matter.</Note>
           <Text
             label="File name"
             value={name}
@@ -286,7 +299,7 @@ export function Upload({
             maxLength={146}
             disabled={pending}
           />
-          <Field label="Text or table rows">
+          <Field label={compact ? 'Document text' : 'Text or table rows'}>
             <textarea
               rows={6}
               value={body}
@@ -308,6 +321,11 @@ export function Upload({
             >
               Save copy in Confluence
             </Btn>
+            {pending && (
+              <span className="qa-micro" role="status">
+                {progress}
+              </span>
+            )}
             <Btn className="qa-lean" disabled={pending} onClick={clearPaste}>
               Discard text
             </Btn>

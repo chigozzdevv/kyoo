@@ -1,7 +1,15 @@
 import { expect, it } from 'vitest'
 import { table } from '../src/server/timetable'
-import { checkSelection, pastedSource } from '../src/shared/paste'
+import { checkSelection, paperCopyName, pastedSource } from '../src/shared/paste'
 
+it('suggests a reusable text filename only when the course and session are known', () => {
+  const name = paperCopyName('BF411', '2025/2026 · First')
+  expect(name).toBe('BF411 2025-2026 First.txt')
+  expect(pastedSource(name, 'Course code: BF415').name).toBe(name)
+  expect(paperCopyName(undefined, '2025/2026')).toBe('')
+  expect(paperCopyName('CS101', '')).toBe('')
+  expect(paperCopyName('A'.repeat(142), 'First')).toBe('')
+})
 it('keeps Unicode, blank fields and line breaks in a pasted record', async () => {
   const v = 'code,name,unit\r\n101,"Lab, practical",\r\n202,Économie,Finance\n'
   const copy = pastedSource(' register.CSV ', v)

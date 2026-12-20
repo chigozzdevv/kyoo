@@ -13,6 +13,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { academic, canPlan, today } from '../shared/access'
 import { ensure } from '../shared/errors'
+import { paperCopyName } from '../shared/paste'
 import { distinct, requestPath, reviewPath, rulePath } from '../shared/review'
 import { baseRef, fileLabel, labelAt, type RecordInfo, type Ref, revKey } from '../shared/source'
 import { jobTone, needTitle, type Ticket } from '../shared/work'
@@ -90,6 +91,15 @@ const status = (t: Ticket) =>
       : t.status === 'Changes requested'
         ? t.status
         : unit(openItems(t), 'file') + ' pending'
+function instruction({ need }: Entry) {
+  if (need.kind !== 'exam') return need.reason
+  if (/duplicate/i.test(need.reason)) return 'Duplicate paper. Send the original for this course.'
+  if (/session does not match/i.test(need.reason)) {
+    const session = need.period?.split(' · ')[0]
+    if (session) return 'Wrong session. Send the ' + session + ' paper.'
+  }
+  return need.reason
+}
 const caption = (i: Entry) =>
   i.need.code ? needTitle(i.need) : [i.need.title, i.need.period].filter(Boolean).join(' · ')
 function JiraLink({ t }: { t: Ticket }) {
@@ -253,7 +263,7 @@ function InboxPage({ tasks }: { tasks: ReturnType<typeof useTasks> }) {
                     icon={t.pending ? Inbox : closed(t) ? Check : Clock3}
                     tone={t.pending ? 'info' : closed(t) ? 'ok' : 'grey'}
                   />
-                  <Pair title={t.name + ' · ' + t.rule} sub={detail(t)} />
+                  <Pair title={t.name + ' · ' + t.rule} sub={staff ? detail(t) : t.requestKey} />
                   <span className="qa-taskfacts">
                     <span className="qa-filecount">{status(t)}</span>
                     {!closed(t) && <span className="qa-rowdate">{due(t)}</span>}
@@ -495,7 +505,7 @@ function Task(props: Props) {
               sub={
                 (response === 'returned' && latest?.review?.reason) ||
                 (!latest
-                  ? i.need.reason
+                  ? instruction(i)
                   : latest?.record && latest.proof
                     ? fileLabel(latest.record.title) + ' · ' + labelAt(latest.proof)
                     : undefined)
@@ -564,12 +574,13 @@ function Reply({ data: d, reload }: Props) {
   const [note, edit] = useState(d.draftNote)
   const [search, find] = useState('')
   const [uploading, upload] = useState(false)
+  const [editing, setEditing] = useState('')
   const [preview, show] = useState<Ref>()
   const { run, error, pending: saving } = useAction()
   const pending = saving || uploading
   const prepared = d.items.filter((i) => i.ready && i.draft)
   const waiting = d.items.filter((i) => !i.ready)
-  const release = useProtect(note !== d.draftNote || pending)
+  const release = useProtect(note !== d.draftNote || pending || !!editing)
   const save = (item?: string, file?: RecordInfo) =>
     void run(async () => {
       const result = await call('responseDraft', {
@@ -598,7 +609,7 @@ function Reply({ data: d, reload }: Props) {
       <fieldset className="qa-block ky-reply" disabled={pending}>
         <legend className="ky-sr">Requested files</legend>
         {d.items
-          .filter((i) => i.ready)
+          .filter((i) => i.ready && (!editing || editing === i.need.id))
           .map((i) => {
             const id = i.need.id
             const feedback = i.rounds.at(-1)?.review?.reason
@@ -613,7 +624,7 @@ function Reply({ data: d, reload }: Props) {
                       title={label}
                       sub={[
                         i.need.period && period(d) === t.cycle ? termTitle(i.need.period) : '',
-                        feedback || i.need.reason,
+                        feedback || instruction(i),
                       ]
                         .filter(Boolean)
                         .join(' · ')}
@@ -654,6 +665,12 @@ function Reply({ data: d, reload }: Props) {
                       <Upload
                         compact
                         onBusy={upload}
+                        onEdit={(open) => setEditing(open ? id : '')}
+                        copyName={
+                          i.need.kind === 'exam'
+                            ? paperCopyName(i.need.code, i.need.period)
+                            : undefined
+                        }
                         label={'Upload ' + (i.need.code || i.need.title)}
                         alternative={
                           <Btn className="qa-lean" onClick={() => find(id)}>
@@ -678,7 +695,7 @@ function Reply({ data: d, reload }: Props) {
           For new uploads, ask your administrator to connect a space for department responses.
         </Note>
       )}
-      {!!waiting.length && (
+      {!editing && !!waiting.length && (
         <div className="qa-block">
           <h3>Already sent</h3>
           <div className="qa-table qa-ruleline">
@@ -697,20 +714,22 @@ function Reply({ data: d, reload }: Props) {
           </div>
         </div>
       )}
-      <details className="ky-detail" open={!!d.draftNote}>
-        <summary>Add a note</summary>
-        <Memo
-          label="Message to Academic Planning"
-          value={note}
-          set={edit}
-          limit={1700}
-          disabled={pending}
-        />
-        <Btn className="qa-lean" onClick={() => save()} disabled={pending}>
-          Save note
-        </Btn>
-      </details>
-      {prepared.length > 0 && prepared.length < openItems(t) && (
+      {!editing && (
+        <details className="ky-detail" open={!!d.draftNote}>
+          <summary>Add a note</summary>
+          <Memo
+            label="Message to Academic Planning"
+            value={note}
+            set={edit}
+            limit={1700}
+            disabled={pending}
+          />
+          <Btn className="qa-lean" onClick={() => save()} disabled={pending}>
+            Save note
+          </Btn>
+        </details>
+      )}
+      {!editing && prepared.length > 0 && prepared.length < openItems(t) && (
         <Note icon={Clock3}>
           You can submit {unit(prepared.length, 'file')} now and add the rest later.
         </Note>
@@ -720,33 +739,35 @@ function Reply({ data: d, reload }: Props) {
           Refresh request
         </Btn>
       </Feedback>
-      <Footer>
-        <Btn to={route(t) + '/summary'} className="qa-subtle">
-          Back to request
-        </Btn>
-        <Next
-          icon={Send}
-          disabled={!prepared.length || pending}
-          onClick={() =>
-            void run(async () => {
-              await call('sendResponse', {
-                ...write(t),
-                draftVersion: d.draftVersion,
-                note,
-                items: prepared.slice(0, 30).map((i) => i.need.id),
+      {!editing && (
+        <Footer>
+          <Btn to={route(t) + '/summary'} className="qa-subtle">
+            Back to request
+          </Btn>
+          <Next
+            icon={Send}
+            disabled={!prepared.length || pending}
+            onClick={() =>
+              void run(async () => {
+                await call('sendResponse', {
+                  ...write(t),
+                  draftVersion: d.draftVersion,
+                  note,
+                  items: prepared.slice(0, 30).map((i) => i.need.id),
+                })
+                release()
+                go(route(t) + '/sent', true)
               })
-              release()
-              go(route(t) + '/sent', true)
-            })
-          }
-        >
-          {prepared.length > 30
-            ? 'Send first 30 files'
-            : prepared.length
-              ? 'Send ' + unit(prepared.length, 'file')
-              : 'Send files'}
-        </Next>
-      </Footer>
+            }
+          >
+            {prepared.length > 30
+              ? 'Send first 30 files'
+              : prepared.length
+                ? 'Send ' + unit(prepared.length, 'file')
+                : 'Send files'}
+          </Next>
+        </Footer>
+      )}
     </main>
   )
 }
@@ -869,6 +890,7 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
   }, [view])
   const change = (m: typeof mode) => {
     warn('')
+    if (m !== 'review') show(undefined)
     setMode(m)
   }
   const save = (action: 'return' | 'accept') =>
@@ -934,23 +956,17 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
         <Note icon={MessageSquare}>Requested change · {previous.reason}</Note>
       )}
       {latest?.note && <Note icon={MessageSquare}>{latest.note}</Note>}
-      {!latest && <Note>{i.need.reason}</Note>}
+      {!latest && <Note>{instruction(i)}</Note>}
       {info && (
         <div className="qa-block qa-comparison" ref={preview}>
-          <Btn
-            className="qa-replacement"
-            aria-expanded={!!(view && revKey(view) === revKey(info.proof))}
-            onClick={() =>
-              show(view && revKey(view) === revKey(info.proof) ? undefined : info.proof)
-            }
-          >
-            {paper}
-            <Pair title={fileLabel(info.record.title)} sub={labelAt(info.proof)} />
-            <span className="qa-work-link">
-              {view && revKey(view) === revKey(info.proof) ? 'Close file' : 'View file'}
-            </span>
-            <Chevron />
-          </Btn>
+          {!view && (
+            <Btn className="qa-replacement" onClick={() => show(info.proof)}>
+              {paper}
+              <Pair title={fileLabel(info.record.title)} sub={labelAt(info.proof)} />
+              <span className="qa-work-link">View file</span>
+              <Chevron />
+            </Btn>
+          )}
           {current && i.original && !view && (
             <Grid columns={['Check', 'Original', 'Submitted']} rows={compare(i)} />
           )}

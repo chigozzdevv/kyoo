@@ -1,6 +1,20 @@
 import { ensure } from './errors'
 import { allowedTypes, extension, MAX_BYTES } from './source'
 
+// A proposed name is editable and never establishes what a document contains.
+export function paperCopyName(code: string | undefined, period: string) {
+  if (!code || !period.trim()) return ''
+  const stem = [code, period].map((s) =>
+    s
+      .replace(/\//g, '-')
+      .replace(/[^\p{L}\p{N} _().-]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  )
+  const name = stem.join(' ') + '.txt'
+  return stem.every((s) => /[\p{L}\p{N}]/u.test(s)) && name.length <= 146 ? name : ''
+}
+
 export function pastedSource(name: string, value: string) {
   const title = name.trim()
   const ext = extension(title)

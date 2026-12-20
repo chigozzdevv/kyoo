@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ensure } from '../shared/errors'
 import { baseRef, type Proof, revKey } from '../shared/source'
 import { type Enclosure, type PacketInfo, signPath, submissionPath } from '../shared/submission'
-import { call, Feedback, Loading, useAction, useDesk, useLoad } from './client'
+import { call, Feedback, Loading, useAction, useDesk, useLoad, useProtect } from './client'
 import { Facts } from './evidence'
 import { editPacket, type Flow, Group, readPacket, SourceNote, Trail } from './packet'
 import { Btn, Card, date, Footer, Next, Note, Tick } from './parts'
@@ -83,6 +83,7 @@ export function CheckFiles({ p, reload }: Flow) {
   const [reason, explain] = useState('')
   const [signed, accept] = useState<Proof>()
   const [printed, print] = useState(false)
+  const release = useProtect(!!(signed || checked || reason || printed))
   const { error, run, pending } = useAction()
   const stop = useRef(false)
   useEffect(() => {
@@ -279,6 +280,7 @@ export function CheckFiles({ p, reload }: Flow) {
                     pages: out.pages,
                     reason,
                   })
+                release()
                 go(sign ? signPath(p.id) : here + '/submission')
                 reload()
                 notify(
@@ -313,6 +315,7 @@ export function ReviewPdf({ p }: { p: PacketInfo }) {
 }
 export function Reopen({ p, reload }: Flow) {
   const [reason, set] = useState('')
+  const release = useProtect(!!reason)
   const { run, pending, error } = useAction()
   const { go } = useDesk()
   const back = submissionPath(p.id) + '/submission'
@@ -334,6 +337,7 @@ export function Reopen({ p, reload }: Flow) {
           onClick={() =>
             void run(async () => {
               await call('reopenPacket', { ...editPacket(p), reason })
+              release()
               go(back)
               reload()
             })

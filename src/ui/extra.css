@@ -66,3 +66,12 @@
 #qa-desk .ky-pdf-compare>div{min-width:0}
 #qa-desk .ky-stack details>summary{cursor:pointer}
 #qa-desk .ky-stack .qa-even{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,137px),1fr));gap:12px}
+
+
+.ky-confirm{margin:auto;width:min(390px,90%);padding:24px;color:var(--qa-ink,#202b30);background:var(--qa-paper,#fff);border:1px solid var(--qa-rule,#dee1e5);border-radius:10px;box-shadow:0 8px 28px #1430401a;font:inherit}
+.ky-confirm::backdrop{background:#132c3840}
+.ky-confirm h2{margin:0;font-size:18px;letter-spacing:-.025em}
+.ky-confirm p{line-height:1.5;font-size:14px}
+.ky-confirm .ky-actions{display:flex;align-items:center;justify-content:flex-end;gap:18px}
+.ky-confirm button{font:inherit;font-weight:500;cursor:pointer;border:0;background:none;padding:6px}
+.ky-confirm .qa-linebtn{border:1px solid var(--qa-rule,#dde1e5);border-radius:7px;padding:8px 14px}

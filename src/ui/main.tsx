@@ -215,8 +215,32 @@ function Workspace() {
   )
 }
 type History = Awaited<ReturnType<typeof history>>
+function Unsaved({ stay, discard }: { stay: () => void; discard: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = dialog.current
+    d?.showModal()
+    return () => d?.close()
+  }, [])
+  return (
+    <dialog ref={dialog} className="ky-confirm" aria-labelledby="unsaved-title" onCancel={stay}>
+      <h2 id="unsaved-title">Leave without saving?</h2>
+      <p>Changes on this screen have not been saved. Stay to finish your work.</p>
+      <div className="ky-actions">
+        <Btn onClick={stay}>Stay</Btn>
+        <Btn className="qa-subtle" onClick={discard}>
+          Discard changes
+        </Btn>
+      </div>
+    </dialog>
+  )
+}
 function App() {
   const [path, setPath] = useState('')
+  const block = useRef(new Set<symbol>())
+  const [leaving, leave] = useState<string>()
+  const currentPath = useRef(path)
+  currentPath.current = path
   const [tick, inc] = useState(0)
   const [notice, notify] = useState('')
   const [connection, attach] = useState<{ h?: History; origin: string }>()
@@ -232,7 +256,28 @@ function App() {
     }
     return auth
   }, String(tick))
-  useEffect(() => connection?.h?.listen((loc) => setPath(loc.pathname)), [connection])
+  useEffect(
+    () =>
+      connection?.h?.listen((loc) => {
+        if (loc.pathname !== currentPath.current && block.current.size) {
+          leave(loc.pathname)
+          connection?.h?.replace(currentPath.current)
+          return
+        }
+        setPath(loc.pathname)
+      }),
+    [connection],
+  )
+  useEffect(() => {
+    const check = (event: BeforeUnloadEvent) => {
+      if (block.current.size) {
+        event.preventDefault()
+        event.returnValue = true
+      }
+    }
+    window.addEventListener('beforeunload', check)
+    return () => window.removeEventListener('beforeunload', check)
+  }, [])
   // biome-ignore lint/correctness/useExhaustiveDependencies: each route change resets keyboard focus
   useEffect(() => {
     document.querySelector('h1')?.setAttribute('tabindex', '-1')
@@ -249,6 +294,11 @@ function App() {
   function go(target: string, replace = false) {
     const next = '/' + target.replace(/^\/+/, '')
     if (next === path) return
+    if (block.current.size) {
+      leave(next)
+      return
+    }
+    currentPath.current = next
     if (replace) connection?.h?.replace(next)
     else connection?.h?.push(next)
     setPath(next)
@@ -258,6 +308,7 @@ function App() {
     <Context.Provider
       value={{
         auth: state.data,
+        block,
         path: path.split('/').filter(Boolean),
         go,
         refresh: () => inc((n) => n + 1),
@@ -273,6 +324,16 @@ function App() {
             <X />
           </Btn>
         </div>
+      )}
+      {leaving && (
+        <Unsaved
+          stay={() => leave(undefined)}
+          discard={() => {
+            block.current.clear()
+            leave(undefined)
+            go(leaving)
+          }}
+        />
       )}
       <Workspace />
     </Context.Provider>

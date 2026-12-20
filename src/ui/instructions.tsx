@@ -6,7 +6,7 @@ import { Problem } from '../shared/errors'
 import { revKey } from '../shared/source'
 import { type Handoff, method, processKinds, submissionPath } from '../shared/submission'
 import { Count, emptyCitation, Locate } from './cite'
-import { call, Feedback, useAction, useDesk } from './client'
+import { call, Feedback, useAction, useDesk, useProtect } from './client'
 import { editable, editPacket, type Flow, Group, sourceName, sources, Trail } from './packet'
 import { Btn, Card, Footer, Input, Next, Note, options, Select, Tick } from './parts'
 import { Inspect } from './records'
@@ -43,7 +43,10 @@ export function Instructions({ p, reload }: Flow) {
   const [confirmed, agree] = useState(false)
   const [view, show] = useState<string>()
   const { error, pending, run } = useAction()
+  const [changed, mark] = useState(false)
+  const release = useProtect(changed || confirmed)
   const change = (v: Partial<Handoff>) => {
+    mark(true)
     set({ ...g, ...v })
     agree(false)
   }
@@ -259,6 +262,7 @@ export function Instructions({ p, reload }: Flow) {
                   )
                 }
                 await call('saveInstructions', { ...editPacket(p), guide: { ...g, confirmed } })
+                release()
                 go(here + '/submission')
                 reload()
                 notify('Filing instructions confirmed.')

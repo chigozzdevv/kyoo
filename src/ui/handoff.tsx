@@ -6,7 +6,16 @@ import { draftEmail, type FileBytes, safeName } from '../shared/mail'
 import { baseRef, type RecordInfo, revKey } from '../shared/source'
 import { type Enclosure, type PacketInfo, signPath, submissionPath } from '../shared/submission'
 import { Direction, FileRows, officerName } from './approval'
-import { call, external, Feedback, Loading, useAction, useDesk, useLoad } from './client'
+import {
+  call,
+  external,
+  Feedback,
+  Loading,
+  useAction,
+  useDesk,
+  useLoad,
+  useProtect,
+} from './client'
 import { Facts } from './evidence'
 import { editPacket, type Flow, Group, readPacket, SourceNote, Trail } from './packet'
 import { Btn, Card, Field, Footer, Input, Next, Note, Select, Tick } from './parts'
@@ -130,6 +139,7 @@ export function Export({ p, files }: { p: PacketInfo; files: Enclosure[] }) {
 function Mail({ p, files, reload }: { p: PacketInfo; files: Enclosure[]; reload: () => void }) {
   const [body, change] = useState(letter(p))
   const [edit, toggle] = useState(false)
+  useProtect(edit && body !== letter(p))
   const [open, set] = useState<Enclosure>()
   const { run, pending, error } = useAction()
   return (
@@ -296,6 +306,7 @@ export function RecordReceipt({ p, reload }: Flow) {
   const [observed, write] = useState('')
   const [proof, set] = useState<RecordInfo>()
   const [confirmed, agree] = useState(false)
+  const release = useProtect(!!(date || reference || observed || proof || confirmed))
   const { pending, error, run } = useAction()
   const can = eligible(p, auth.actor.id) && auth.roles.includes('officer')
   return (
@@ -386,6 +397,7 @@ export function RecordReceipt({ p, reload }: Flow) {
                     proof: baseRef(proof.ref),
                     receipt: { date, reference, alreadySent, observed, confirmed: true },
                   })
+                  release()
                   go(submissionPath(p.id) + '/submission', true)
                   reload()
                   notify('Delivery recorded. The filed version is locked.')

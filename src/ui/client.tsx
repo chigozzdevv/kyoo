@@ -39,6 +39,7 @@ export type Desk = {
   refresh: () => void
   tick: number
   notify: (s: string) => void
+  block: React.MutableRefObject<Set<symbol>>
   origin: string
 }
 export const Context = createContext<Desk | null>(null)
@@ -46,6 +47,21 @@ export function useDesk() {
   const desk = useContext(Context)
   if (!desk) throw new Error('Missing Kyoo context')
   return desk
+}
+export function useProtect(dirty: boolean) {
+  const { block } = useDesk()
+  const token = useRef(Symbol())
+  useEffect(() => {
+    const own = token.current
+    if (!dirty) return
+    block.current.add(own)
+    return () => {
+      block.current.delete(own)
+    }
+  }, [dirty, block])
+  return () => {
+    block.current.delete(token.current)
+  }
 }
 export function useLoad<T>(load: () => Promise<T>, source: string, delay = 0) {
   const [state, set] = useState<{ key: string; data?: T; error?: string }>()

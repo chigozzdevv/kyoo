@@ -3,12 +3,19 @@ import { cac } from '../src/forms/abet'
 import { ssf } from '../src/forms/nuc'
 import { compareSigned, outward } from '../src/server/fileChecks'
 import { confirmReceipt, deliveryFiles } from '../src/server/filing'
-import { checkGuide, requiredFiles } from '../src/shared/delivery'
+import { checkGuide, filingLabel, requiredFiles } from '../src/shared/delivery'
 import type { Review } from '../src/shared/review'
 import { type Proof, revKey } from '../src/shared/source'
 import type { Handoff, Packet } from '../src/shared/submission'
 import { abetEditions } from '../src/standards/abet'
 
+it('keeps version labels distinct without repeating an edition or clause', () => {
+  expect(filingLabel('Board', '2026', '2026 · Semester review')).toBe(
+    'Board · 2026 · Semester review',
+  )
+  expect(filingLabel('Teaching · History', 'Teaching · History')).toBe('Teaching · History')
+  expect(filingLabel('Board', '2025', '2026')).toBe('Board · 2025 · 2026')
+})
 const file = (n: number): Proof => ({
   kind: 'file',
   page: '2',

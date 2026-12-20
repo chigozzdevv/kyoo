@@ -5,6 +5,7 @@ import { checkHome } from '../integrations/setup'
 import { present, rawSource, readSource, writeFile } from '../integrations/sources'
 import { academic } from '../shared/access'
 import type { CreditMap } from '../shared/credits'
+import { filingLabel } from '../shared/delivery'
 import { ensure } from '../shared/errors'
 import { accepted, type Review } from '../shared/review'
 import { labelAt, revKey } from '../shared/source'
@@ -40,10 +41,11 @@ export async function evidenceIndex(c: Active, r: Review, p: Packet) {
   const view = await present(c, acceptedProofs(r))
   sheets.begin(label)
   sheets.text(
-    [r.name, r.campus, r.edition.code, r.edition.commission, r.edition.edition, r.plan.cycle]
-      .filter(Boolean)
-      .map(cleanName)
-      .join(' · '),
+    filingLabel(
+      ...[r.name, r.campus, r.edition.code, r.edition.commission, r.edition.edition, r.plan.cycle]
+        .filter(Boolean)
+        .map(cleanName),
+    ),
   )
   sheets.text('Evidence version ' + p.number + ' · Checklist revision ' + p.review)
   sheets.text(
@@ -56,7 +58,7 @@ export async function evidenceIndex(c: Active, r: Review, p: Packet) {
   for (const check of currentRules(r)) {
     const rule = r.edition.rules.find((f) => f.id === check.id)
     ensure(rule, 'Restore the criterion mapping before preparing the index.')
-    sheets.titleLine(cleanName(rule.clause) + ' · ' + cleanName(rule.title), rule.id)
+    sheets.titleLine(filingLabel(cleanName(rule.clause), cleanName(rule.title)), rule.id)
     if (check.exception) {
       sheets.text('Documented exception', rule.id)
       continue

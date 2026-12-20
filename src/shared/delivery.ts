@@ -6,6 +6,24 @@ import type { Review } from './review'
 import { revKey } from './source'
 import type { Handoff, Packet, Sourcing } from './submission'
 
+export function filingLabel(...parts: string[]) {
+  const result: string[] = []
+  for (const part of parts) {
+    const labels = part
+      .split(/\s*·\s*/)
+      .map((x) => x.trim())
+      .filter(Boolean)
+    if (!labels.length) continue
+    let overlap = Math.min(labels.length, result.length)
+    while (
+      overlap &&
+      !labels.slice(0, overlap).every((x, i) => result[result.length - overlap + i] === x)
+    )
+      overlap--
+    result.push(...labels.slice(overlap))
+  }
+  return result.join(' · ')
+}
 type Selections = Pick<Packet, 'entries'>
 export const indexOnly = (r: Review) =>
   Boolean(r.edition.private && /\bevidence index\b/i.test(r.edition.channel))

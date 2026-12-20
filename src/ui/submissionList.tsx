@@ -1,4 +1,5 @@
 import { CircleCheck, Files, FileText, FolderClosed } from 'lucide-react'
+import { filingLabel } from '../shared/delivery'
 import { description } from '../shared/review'
 import { type PacketCard, submissionPath } from '../shared/submission'
 import { call, Loading, useDesk, useLoad } from './client'
@@ -31,9 +32,12 @@ export function SubmissionList() {
           <Group title={name} key={name}>
             {group.map((d) => {
               const r = d.review
-              const direct = d.state.endsWith(' to review')
+              const direct = /^\d+ to review$/.test(d.state)
               const chip = direct ? (r.code === 'NUC' ? 'Review form' : 'Review report') : d.state
-              const extra = description(r) + ' · ' + (d.next ?? (direct ? d.state : r.edition))
+              const extra = filingLabel(
+                description(r),
+                d.next ?? (direct ? d.state : r.cycle.includes(r.edition) ? '' : r.edition),
+              )
               return (
                 <Btn key={r.id} className="qa-workrow qa-filerow" to={submissionPath(r.id)}>
                   <Icon />

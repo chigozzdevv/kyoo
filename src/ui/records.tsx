@@ -211,16 +211,18 @@ export function RecordLink({ item, label }: { item: RecordInfo; label?: string }
 }
 export function Inspect({
   source,
+  initialPart = 1,
   history = false,
   close,
   select,
 }: {
   source: Ref
+  initialPart?: number
   history?: boolean
   close?: () => void
   select?: Pick
 }) {
-  const [[part, offset], show] = useState([0, 0])
+  const [[part, offset], show] = useState([Math.max(0, Math.min(399, initialPart - 1)), 0])
   const state = useLoad(
     () => call('inspect', { ref: baseRef(source), part, offset, history }),
     revKey(source) + '/' + part + '/' + offset,
@@ -309,6 +311,7 @@ export function Lookup({
   initial,
   write,
   onlyPage = false,
+  confluenceOnly = false,
   upload = true,
   anchor,
 }: {
@@ -316,6 +319,7 @@ export function Lookup({
   initial?: string
   write?: Writer
   onlyPage?: boolean
+  confluenceOnly?: boolean
   upload?: boolean
   anchor?: Ref
 }) {
@@ -413,7 +417,7 @@ export function Lookup({
           }}
           choices={[
             'Confluence',
-            ...(onlyPage ? [] : ['Jira']),
+            ...(onlyPage || confluenceOnly ? [] : ['Jira']),
             ...(start ? ['Teamwork Graph'] : []),
           ].map((v) => ({ id: v, name: v }))}
         />

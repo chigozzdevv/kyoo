@@ -12,6 +12,7 @@ import { New } from './planning'
 import { Programmes } from './programmes'
 import { Requests, useTasks, WorkspaceHome } from './requests'
 import { Setup } from './setup'
+import { Standards } from './standards'
 import './kyoo.css'
 import './extra.css'
 
@@ -155,6 +156,15 @@ function Workspace() {
         </Note>
         <Btn onClick={refresh}>Check access</Btn>
       </Screen>
+    )
+  if (
+    (path[0] === 'standards' || (home && !participant)) &&
+    (academic(auth.roles) || auth.roles.includes('editor'))
+  )
+    return (
+      <Layout>
+        <Standards key={path.join('/')} />
+      </Layout>
     )
   if (participant && path[0] === 'requests')
     return (

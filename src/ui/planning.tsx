@@ -100,6 +100,7 @@ export function RuleSheet({
             .filter(Boolean)
             .join(' · ')}
         </span>
+        {rule.internal && <Badge>University addition</Badge>}
         <p>{rule.definition}</p>
         {rule.quote && <q className="qa-hint">{rule.quote}</q>}
         {(url || doc?.proof) && (
@@ -115,11 +116,14 @@ export function RuleSheet({
           </Btn>
         )}
       </section>
-      {inspect && doc?.proof && <Inspect source={doc.proof} history close={() => show(false)} />}
+      {inspect && doc?.proof && (
+        <Inspect source={doc.proof} initialPart={rule.location} history close={() => show(false)} />
+      )}
       <section className="qa-col">
         <h3>How this applies</h3>
         <span className="qa-hint">{rule.applies}</span>
         <span className="qa-hint">{rule.proof}</span>
+        {rule.mapping && <span className="qa-micro">{rule.mapping}</span>}
         {rule.exception && <span className="qa-hint">{rule.exception}</span>}
         {rule.checks.length > 0 && (
           <ul>

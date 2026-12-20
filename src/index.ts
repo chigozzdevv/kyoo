@@ -6,6 +6,7 @@ import { importMethods } from './server/imports'
 import { investigations } from './server/investigation'
 import { migrationMethods } from './server/migrate'
 import { packetMethods } from './server/packets'
+import { releaseMethods } from './server/release'
 import { replies } from './server/replies'
 import { requestMethods } from './server/requests'
 import { reviewMethods } from './server/reviews'
@@ -19,6 +20,7 @@ export { garbage, upgrade } from './server/database'
 
 const methods = {
   ...workspace,
+  ...releaseMethods,
   ...packetMethods,
   ...answerMethods,
   ...importMethods,

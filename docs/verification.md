@@ -29,7 +29,22 @@ Start with one administrator who can configure both products. Use a second Atlas
 
 The two live accounts exercised separate roles. Concurrent independent reviewer writes were checked in the SQL regression suite and stale drafts in the browser. A connected Assets workspace and an actual accreditor portal are outside this site's exercise.
 
-## Reviewing original PDFs
+## Full NUC checklist exercise
+
+On the private development site, the Banking and Finance exercise covered all 24 applicable undergraduate requirements. The files represent a fictional university. Both accounts used the installed app, Confluence and Jira. Nothing was sent to an accreditor.
+
+| Step | Observed result |
+| --- | --- |
+| Check the final-year schedule | The reviewer opened the 30 papers for six semesters. The search had identified a misfiled duplicate and a wrong session. The correct insurance original remained available. |
+| Request corrections | The contributor uploaded two PDFs with the system file picker. The reviewer accepted the treasury paper and returned the public finance paper for a missing appendix. The contributor supplied the complete three-page PDF under the same name. Only that file advanced to version two. Both decisions persisted and Jira showed Done. |
+| Check certification | The contributor submitted four unsigned PDFs. The reviewer opened each file and returned it for signature and stamp. The contributor saw Changes requested for both staff lists, the student register and the staff development record. |
+| Add files from the checklist | The reviewer chose 23 PDFs in one selection. Confluence saved 23, matching completed and 19 requirements became ready to review. No decisions were made by matching. |
+| Compare records | The reviewer checked five calendar years, 40 courses against the teaching timetable, 54 core papers against 54 marking schemes, and the remaining student, assessment, staff, research, quality and budget evidence. The last payroll total agreed with the budget. |
+| Reload the saved review | Twenty requirements were approved. Four remained returned. The full checklist stays open for certification. The original search recorded one Teamwork Graph page without readable text. The inspected PDFs were readable. |
+
+Retain the four open requests until the department returns certified copies. Check each replacement version and certification before approval. This exercise ends before final preparation and filing.
+
+## Earlier exam-only PDF exercise
 
 The private two-account review used a training timetable and 30 exam papers across six semesters.
 

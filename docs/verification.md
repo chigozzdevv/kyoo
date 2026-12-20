@@ -29,6 +29,18 @@ Start with one administrator who can configure both products. Use a second Atlas
 
 The two live accounts exercised separate roles. Concurrent independent reviewer writes were checked in the SQL regression suite and stale drafts in the browser. A connected Assets workspace and an actual accreditor portal are outside this site's exercise.
 
+## Two-file review
+
+The live retest used a private partial review of final-year papers. Use separate reviewer and contributor logins.
+
+1. Check the 30 expected papers against six semesters. Open the duplicate and the wrong-session finding. Request the two replacements together.
+2. As the contributor, try a correctly named file with the wrong session inside. The form must identify the expected year, clear that warning on edit and preserve the first saved file. Send both papers. In this exercise, the second paper asked for two answers but included only one question.
+3. As the reviewer, open the first file and choose **Accept file**. Check that the request shows one acceptance. Open the second file and choose **Return for changes**. Ask for the missing question.
+4. Only the returned paper should be editable by the contributor. Resubmit it, check the previous feedback against version two, then accept. Jira should now show **Done**, while the checklist still has 28 matches to review.
+5. Expand a semester, deselect a paper and preview another. Return to the same row and check that 27 remain selected. Restore the selection, verify the versions and accept the 28 matches. Approve the requirement.
+
+The saved internal index contained all 30 distinct entries, including the two replacement text copies at versions one and two. The 23 excluded requirements stayed outside the review. This exercise did not submit anything to an accreditor.
+
 ## Verifying documents
 
 | Original | Mapping scope |

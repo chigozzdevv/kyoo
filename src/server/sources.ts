@@ -8,13 +8,13 @@ import {
   current,
   hash,
   pageRecord,
+  parseSource,
   rawSource,
-  readSource,
   writeFile,
 } from '../integrations/sources'
 import { academic, numeric } from '../shared/access'
 import { ensure } from '../shared/errors'
-import { CHUNK, MAX_BYTES, ref } from '../shared/source'
+import { CHUNK, MAX_BYTES, ref, sameRevision, type TextFile } from '../shared/source'
 import { type Active, active, type Context, empty, endpoint } from './context'
 import { ready, run } from './database'
 import { Transfer } from './transfer'
@@ -87,11 +87,17 @@ export const sourceMethods = {
     }),
     async (ctx, p) => {
       const c = readActor(ctx)
-      const { document, ...row } = await readSource(c, p.ref, p.history)
+      const raw = await rawSource(c, p.ref, p.history)
+      const { bytesData, ...row } = raw
+      // A PDF is rendered and converted locally from these same checked bytes.
+      const pdf = p.ref.kind === 'file' && bytesData.subarray(0, 5).toString('ascii') === '%PDF-'
+      const document: TextFile = pdf ? { parts: [] } : (await parseSource(raw)).document
       const part = document.parts[p.part] || ''
-      await current(c, p.ref)
+      const latest = await current(c, p.ref)
       return {
         row,
+        current: sameRevision(latest.ref, row.ref),
+        first: pdf ? bytesData.subarray(0, CHUNK).toString('base64') : undefined,
         text: part.slice(p.offset, p.offset + 48000),
         length: part.length,
         parts: document.parts.length,

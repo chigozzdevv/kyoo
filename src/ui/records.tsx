@@ -11,7 +11,7 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { lazy, type ReactNode, Suspense, useState } from 'react'
 import { academic } from '../shared/access'
 import { ensure } from '../shared/errors'
 import { isPageCandidate, pageIdentity } from '../shared/page'
@@ -41,6 +41,8 @@ import {
   useLoad,
 } from './client'
 import { Btn, Card, Field, Next, Note, Section, Select, Input as Text } from './parts'
+
+const PdfReader = lazy(async () => ({ default: (await import('./pdf')).PdfReader }))
 export const uuid = () => crypto.randomUUID()
 export const encode = (s: Uint8Array) => {
   let v = ''
@@ -74,13 +76,14 @@ export function download(
 export async function exactBytes(
   proof: Proof,
   fetcher = (offset: number) => call('filePart', { ref: baseRef(proof), offset, sha: proof.sha }),
+  first?: string,
 ) {
   const bytes = new Uint8Array(proof.size)
   for (let offset = 0; offset < proof.size; ) {
-    const chunk = await fetcher(offset)
+    const chunk = first && offset === 0 ? { size: proof.size, data: first } : await fetcher(offset)
     const data = decode(chunk.data)
     ensure(
-      data.byteLength && chunk.size === proof.size,
+      data.byteLength && offset + data.byteLength <= proof.size && chunk.size === proof.size,
       'Download interrupted. Open the record and try again.',
     )
     bytes.set(data, offset)
@@ -257,8 +260,16 @@ export function Inspect({
 }) {
   const [[part, offset], show] = useState([Math.max(0, Math.min(399, initialPart - 1)), 0])
   const state = useLoad(
-    () => call('inspect', { ref: baseRef(source), part, offset, history }),
-    revKey(source) + '/' + part + '/' + offset,
+    async () => {
+      const data = await call('inspect', { ref: baseRef(source), part, offset, history })
+      if ('sha' in source)
+        ensure(
+          source.sha === data.row.proof.sha,
+          'The saved file changed. Refresh and check the source.',
+        )
+      return data
+    },
+    [revKey(source), 'sha' in source ? source.sha : '', part, offset, history].join('/'),
   )
   const { run, error, pending } = useAction()
   const d = state.data
@@ -285,10 +296,21 @@ export function Inspect({
           {fileLabel(row.title)} · {labelAt(row.ref)}
         </span>
       </Section>
-      {(!history || row.ref.kind !== 'file') && <RecordLink item={row} />}
+      {d.first && (
+        <Suspense fallback={<span role="status">Opening PDF…</span>}>
+          <PdfReader
+            key={revKey(row.proof) + row.proof.sha}
+            first={d.first}
+            proof={row.proof}
+            name={fileLabel(row.title)}
+            start={initialPart}
+          />
+        </Suspense>
+      )}
       {d.issue && <Note>{d.issue}</Note>}
       {d.text && <div className="ky-wrap ky-text">{d.text}</div>}
       <div className="ky-space">
+        {(d.current || row.ref.kind !== 'file') && <RecordLink item={row} />}
         {d.parts > 1 && (
           <div className="ky-options">
             <Btn aria-label="Previous part" disabled={!part} onClick={() => show([part - 1, 0])}>
@@ -299,7 +321,7 @@ export function Inspect({
               bare
               choices={Array.from({ length: d.parts }, (_, i) => ({
                 id: String(i),
-                name: (/\.pdf$/i.test(row.title) ? 'Page ' : 'Part ') + (i + 1) + ' of ' + d.parts,
+                name: 'Part ' + (i + 1) + ' of ' + d.parts,
               }))}
               value={String(part)}
               set={(n) => show([Number(n), 0])}
@@ -321,9 +343,17 @@ export function Inspect({
           <Btn
             className="qa-lean"
             disabled={pending}
-            onClick={() => void run(async () => download(row.title, await exactBytes(row.proof)))}
+            onClick={() =>
+              void run(async () =>
+                download(
+                  fileLabel(row.title),
+                  await exactBytes(row.proof, undefined, d.first),
+                  d.first ? 'application/pdf' : undefined,
+                ),
+              )
+            }
           >
-            <Download /> Download this version
+            <Download /> {d.first ? 'Download PDF' : 'Download this version'}
           </Btn>
         )}
         {select && (

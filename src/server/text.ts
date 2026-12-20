@@ -3,6 +3,7 @@ import { strFromU8, unzipSync } from 'fflate'
 import { SaxesParser } from 'saxes'
 import { getDocument } from 'unpdf/pdfjs'
 import { ensure, Problem } from '../shared/errors'
+import { pdfPageText } from '../shared/pdfText'
 import { extension, MAX_BYTES, type TextFile } from '../shared/source'
 
 const maxText = 2_000_000
@@ -190,17 +191,13 @@ async function pdf(bytes: Uint8Array) {
     for (let n = 1; n <= d.numPages; n++) {
       const p = await d.getPage(n)
       const layer = await p.getTextContent()
-      let page = ''
-      for (const item of layer.items) {
-        if (!('str' in item)) continue
-        page += item.str + (item.hasEOL ? '\n' : ' ')
-      }
+      const page = pdfPageText(layer.items)
       total += page.length
       ensure(
         total <= maxText,
         'This document is too long to process in one pass. Attach a smaller extract.',
       )
-      parts.push(strip(page))
+      parts.push(page)
       p.cleanup()
     }
     return bounded(parts)

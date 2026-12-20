@@ -19,3 +19,19 @@ it('rejects an unofficial form before touching answers', async () => {
   const { undergraduate } = await import('../src/server/nucOutput')
   await expect(undergraduate(new Uint8Array([1, 2]), {}, 1)).rejects.toThrow(/verified August/)
 })
+
+it('preserves the order, Unicode and blank pages of a real multi-page PDF when exporting text', async () => {
+  const { plainText } = await import('../src/shared/pdfText')
+  const paper = await Paper.open('Exam', 1)
+  paper.print(paper.add(), 'Question 1 · ₦125', 45, 55, 12)
+  paper.add()
+  paper.print(paper.add(), 'Question 2 · ₦170', 45, 55, 12)
+  const out = await paper.finish([], [2])
+  const pages = (await extract('paper.pdf', out.bytes)).parts
+  expect(pages).toHaveLength(3)
+  expect(
+    plainText(pages)
+      .split('\f')
+      .map((page) => page.trim()),
+  ).toEqual(['Question 1 · ₦125', '', 'Question 2 · ₦170'])
+})

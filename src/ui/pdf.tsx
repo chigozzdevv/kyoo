@@ -1,10 +1,11 @@
 import { ChevronLeft, ChevronRight, Download as DownloadIcon } from 'lucide-react'
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { certification } from '../forms/nuc'
 import type { Box } from '../forms/schema'
 import { ensure, Problem } from '../shared/errors'
+import { pdfPageText, plainText } from '../shared/pdfText'
 import { type Proof, revKey } from '../shared/source'
 import { Feedback, message, useAction } from './client'
 import { Btn, Select } from './parts'
@@ -12,35 +13,39 @@ import { download, exactBytes } from './records'
 
 type PdfProps = { proof: Proof; page: number; caption: string; region?: Box; children?: ReactNode }
 export function Pdf({ proof, page, caption, region, children }: PdfProps) {
-  const [tick, retry] = useState(0)
   return (
-    <OpenPdf
-      retry={() => retry((n) => n + 1)}
-      key={revKey(proof) + proof.sha + tick}
-      {...{ proof, page, caption, region }}
-    >
-      {children}
+    <OpenPdf proof={proof} key={revKey(proof) + proof.sha}>
+      {(doc) => (
+        <Draw key={page + '|' + region?.join()} {...{ doc, page, caption, region }}>
+          {children}
+        </Draw>
+      )}
     </OpenPdf>
   )
 }
 function OpenPdf({
   proof,
-  page,
-  caption,
-  region,
+  first,
   children,
-  retry,
-}: PdfProps & { retry: () => void }) {
+}: {
+  proof: Proof
+  first?: string
+  children: (doc: PDFDocumentProxy) => ReactNode
+}) {
+  const [tick, retry] = useState(0)
   const [doc, set] = useState<PDFDocumentProxy>()
   const [error, issue] = useState('')
-  const value = useRef(proof)
+  const value = useRef({ proof, first })
   useEffect(() => {
     let current = true
     let task: PDFDocumentLoadingTask | undefined
     const open = async () => {
       issue('')
       set(undefined)
-      const [lib, bytes] = await Promise.all([import('pdfjs-dist'), exactBytes(value.current)])
+      const [lib, bytes] = await Promise.all([
+        import('pdfjs-dist'),
+        exactBytes(value.current.proof, undefined, tick ? undefined : value.current.first),
+      ])
       if (!current) return
       lib.GlobalWorkerOptions.workerSrc = worker
       task = lib.getDocument({
@@ -66,11 +71,11 @@ function OpenPdf({
       current = false
       void task?.destroy().catch(() => {})
     }
-  }, [])
+  }, [tick])
   if (error)
     return (
       <Feedback error={error}>
-        <Btn onClick={retry} className="qa-lean">
+        <Btn onClick={() => retry((n) => n + 1)} className="qa-lean">
           Try again
         </Btn>
       </Feedback>
@@ -81,11 +86,7 @@ function OpenPdf({
         Checking and opening this PDF…
       </span>
     )
-  return (
-    <Draw key={page + '|' + region?.join()} {...{ doc, page, caption, region }}>
-      {children}
-    </Draw>
-  )
+  return children(doc)
 }
 function Draw({
   doc,
@@ -241,6 +242,164 @@ export function ComparePdf({
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+type Reading = { name: string; start: number }
+export function PdfReader({ proof, first, ...props }: Reading & { proof: Proof; first: string }) {
+  return (
+    <OpenPdf proof={proof} first={first}>
+      {(doc) =>
+        doc.numPages > 400 ? (
+          <Feedback error="This PDF has over 400 pages. Download the original to read it." />
+        ) : (
+          <Pages doc={doc} {...props} />
+        )
+      }
+    </OpenPdf>
+  )
+}
+
+function Pages({ doc, name, start }: Reading & { doc: PDFDocumentProxy }) {
+  const region = useRef<HTMLElement>(null)
+  const [page, mark] = useState(Math.min(doc.numPages, Math.max(1, start)))
+  const anchor = useRef(page)
+  const [text, setText] = useState<string[]>()
+  const [reading, setReading] = useState(false)
+  const { run, pending, error } = useAction()
+  const [visible, paint] = useState(() => new Set([page]))
+  const numbers = Array.from({ length: doc.numPages }, (_, i) => i + 1)
+  const go = useCallback((n: number) => {
+    const root = region.current
+    const target = root?.children[n - 1] as HTMLElement | undefined
+    if (root && target) root.scrollTop = target.offsetTop - 10
+    mark(n)
+  }, [])
+  useLayoutEffect(() => {
+    const root = region.current
+    if (!root) return
+    go(anchor.current)
+    if (reading) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        paint((previous) => {
+          const next = new Set(previous)
+          for (const entry of entries) {
+            const n = Number(entry.target.getAttribute('data-page'))
+            if (entry.isIntersecting) next.add(n)
+            else next.delete(n)
+          }
+          return next
+        })
+      },
+      { root, rootMargin: '300px 0px' },
+    )
+    for (const child of root.children) observer.observe(child)
+    return () => observer.disconnect()
+  }, [reading, go])
+  function toggle() {
+    anchor.current = page
+    if (text) return setReading(!reading)
+    void run(async () => {
+      const pages: string[] = []
+      let length = 0
+      for (const n of numbers) {
+        if (!region.current) return
+        const layer = await (await doc.getPage(n)).getTextContent()
+        const body = pdfPageText(layer.items)
+        length += body.length
+        ensure(length <= 2_000_000, 'Too much text. Use a shorter PDF for text conversion.')
+        pages.push(body)
+      }
+      ensure(
+        pages.some(Boolean),
+        'No selectable text in this PDF. Use a searchable PDF for text conversion.',
+      )
+      if (region.current) {
+        setText(pages)
+        setReading(true)
+      }
+    })
+  }
+  function track() {
+    const root = region.current
+    if (!root) return
+    const pos = root.scrollTop + root.clientHeight * 0.35
+    let n = 1
+    while (n < root.children.length && (root.children[n] as HTMLElement).offsetTop <= pos) n++
+    mark(root.scrollHeight - root.clientHeight - root.scrollTop < 2 ? doc.numPages : n)
+  }
+  return (
+    <div className="ky-reader">
+      <div className="ky-space">
+        <div className="ky-page-nav">
+          {doc.numPages > 1 && (
+            <Btn
+              className="qa-lean"
+              aria-label="Previous page"
+              disabled={page === 1}
+              onClick={() => go(page - 1)}
+            >
+              <ChevronLeft />
+            </Btn>
+          )}
+          <span className="qa-micro">
+            Page {page} of {doc.numPages}
+          </span>
+          {doc.numPages > 1 && (
+            <Btn
+              className="qa-lean"
+              aria-label="Next page"
+              disabled={page === doc.numPages}
+              onClick={() => go(page + 1)}
+            >
+              <ChevronRight />
+            </Btn>
+          )}
+        </div>
+        <div className="ky-options">
+          <Btn className="qa-lean" onClick={toggle} disabled={pending}>
+            {pending ? 'Converting…' : reading ? 'View PDF' : 'View text'}
+          </Btn>
+          {reading && text && (
+            <Btn
+              className="qa-lean"
+              onClick={() =>
+                download(
+                  name.replace(/\.pdf$/i, '') + '.txt',
+                  plainText(text),
+                  'text/plain;charset=utf-8',
+                )
+              }
+            >
+              <DownloadIcon />
+              Download text
+            </Btn>
+          )}
+        </div>
+      </div>
+      <Feedback error={error} />
+      <section
+        ref={region}
+        aria-label={reading ? 'PDF text' : 'PDF pages'}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users scroll the document independently.
+        tabIndex={0}
+        onScroll={track}
+        className={'ky-pages' + (reading ? ' ky-plain' : '')}
+      >
+        {numbers.map((n) =>
+          reading && text ? (
+            <section key={n} className="ky-wrap" aria-label={'Page ' + n}>
+              {text[n - 1] || <span className="qa-micro">Page {n} has no selectable text.</span>}
+            </section>
+          ) : (
+            <div key={n} data-page={n} className="ky-page">
+              {visible.has(n) && <Draw doc={doc} page={n} caption={name} />}
+            </div>
+          ),
+        )}
+      </section>
     </div>
   )
 }

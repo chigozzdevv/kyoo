@@ -283,7 +283,10 @@ export async function rawSource(c: Active, r: Ref, history = false): Promise<Raw
   return { ...info, proof, bytesData }
 }
 export async function readSource(c: Active, r: Ref, history = false): Promise<SourceData> {
-  const { bytesData, ...info } = await rawSource(c, r, history)
+  return parseSource(await rawSource(c, r, history))
+}
+export async function parseSource({ bytesData, ...info }: Raw): Promise<SourceData> {
+  const r = info.ref
   let document: TextFile
   if (r.kind === 'file') document = await extract(info.title, bytesData)
   else {

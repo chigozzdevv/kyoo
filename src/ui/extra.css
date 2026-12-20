@@ -144,3 +144,15 @@ body{margin-left:var(--ky-frame-left,0px);width:var(--ky-frame-width,auto)}
 
 #qa-desk .ky-mapping{padding:0 18px 16px;line-height:1.55;font-size:13px;overflow-wrap:anywhere}
 #qa-desk .ky-mapping ol{padding-left:18px;margin:0}
+
+#qa-desk .ky-reader{display:grid;gap:6px}
+#qa-desk .ky-page-nav{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+#qa-desk .ky-page-nav .qa-lean{min-width:30px;justify-content:center}
+#qa-desk .ky-pages{position:relative;overflow:auto;height:clamp(260px,48vh,580px);background:var(--qa-pale);border-radius:6px;padding:10px;scroll-padding:10px}
+#qa-desk .ky-inspect-compact .ky-pages{height:clamp(210px,34vh,380px)}
+#qa-desk .ky-pages:focus-visible{outline:2px solid var(--qa-active);outline-offset:2px}
+#qa-desk .ky-page{width:100%;max-width:660px;margin-inline:auto;background:white;aspect-ratio:210/297}
+#qa-desk .ky-page:has(canvas:not([hidden])){aspect-ratio:auto}
+#qa-desk .ky-pages>div+div{margin-top:12px}
+#qa-desk .ky-pages.ky-plain{background:var(--qa-paper);border:1px solid var(--qa-rule);line-height:1.6;padding:14px 17px}
+#qa-desk .ky-plain>section+section{border-top:1px solid var(--qa-rule);padding-top:14px}

@@ -7,6 +7,7 @@ import { impactMethods } from './server/impact'
 import { importMethods } from './server/imports'
 import { investigations } from './server/investigation'
 import { migrationMethods } from './server/migrate'
+import { notificationMethods } from './server/notifications'
 import { packetMethods } from './server/packets'
 import { afterFilingMethods } from './server/postFiling'
 import { releaseMethods } from './server/release'
@@ -20,9 +21,11 @@ import { taskMethods } from './server/tasks'
 import { workspace } from './server/workspace'
 
 export { garbage, upgrade } from './server/database'
+export { checkPage, scheduledChecks, sourceChanged } from './server/jobs'
 
 const methods = {
   ...workspace,
+  ...notificationMethods,
   ...agendaMethods,
   ...docketMethods,
   ...afterFilingMethods,

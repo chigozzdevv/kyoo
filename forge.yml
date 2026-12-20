@@ -33,7 +33,21 @@ modules:
     - key: clear-uploads
       function: cleanup
       interval: hour
+    - key: reconcile-kyoo
+      function: checks
+      interval: hour
+  consumer:
+    - key: review-events
+      queue: kyoo-review-events
+      function: review-worker
   function:
+    - key: register-change
+      handler: bundle.sourceChanged
+    - key: checks
+      handler: bundle.scheduledChecks
+    - key: review-worker
+      handler: bundle.checkPage
+      timeoutSeconds: 180
     - key: cleanup
       handler: bundle.garbage
     - key: resolver
@@ -41,6 +55,28 @@ modules:
     - key: upgrade
       handler: bundle.upgrade
   trigger:
+    - key: confluence-dependencies
+      function: register-change
+      events:
+        - avi:confluence:updated:page
+        - avi:confluence:moved:page
+        - avi:confluence:permissions_updated:page
+        - avi:confluence:archived:page
+        - avi:confluence:unarchived:page
+        - avi:confluence:trashed:page
+        - avi:confluence:deleted:page
+        - avi:confluence:restored:page
+        - avi:confluence:updated:attachment
+        - avi:confluence:archived:attachment
+        - avi:confluence:unarchived:attachment
+        - avi:confluence:trashed:attachment
+        - avi:confluence:deleted:attachment
+        - avi:confluence:restored:attachment
+    - key: jira-dependencies
+      function: register-change
+      events:
+        - avi:jira:updated:issue
+        - avi:jira:deleted:issue
     - key: install-kyoo
       function: upgrade
       events:
@@ -58,6 +94,7 @@ permissions:
     - read:jira-work
     - write:jira-work
     - read:confluence-content.all
+    - read:confluence-content.summary
     - read:confluence-space.summary
     - read:confluence-user
     - read:confluence-props

@@ -234,9 +234,9 @@ export function Upload({
         <span role="status" className="qa-micro">
           {progress || 'Up to 12 MB per file'}
         </span>
-        {!pasting && !clipboard.length && filter.includes('.txt') && filter.includes('.csv') && (
+        {!pasting && !clipboard.length && filter.includes('.txt') && (
           <Btn className="qa-lean" disabled={pending} onClick={() => setPasting(true)}>
-            Paste text or CSV
+            {filter.includes('.csv') ? 'Paste text or CSV' : 'Paste confirmation text'}
           </Btn>
         )}
       </div>
@@ -266,7 +266,7 @@ export function Upload({
             label="File name"
             value={name}
             set={setName}
-            placeholder="Record.txt or table.csv"
+            placeholder={filter.includes('.csv') ? 'Record.txt or table.csv' : 'Confirmation.txt'}
             maxLength={146}
             disabled={pending}
           />

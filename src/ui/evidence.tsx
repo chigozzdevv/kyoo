@@ -12,7 +12,7 @@ import {
   Send,
   Table2,
 } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { canPlan, today } from '../shared/access'
 import { creditAreas, creditColumns, creditGuidance } from '../shared/credits'
 import { ensure } from '../shared/errors'
@@ -1008,6 +1008,14 @@ function Batch({ r, c, base, readOnly, period }: Context & { period?: string }) 
   const papers = c.rule.method === 'exam'
   const available = rows.filter((i) => ids.includes(i.id))
   const subsets = distinct(rows.map((i) => i.period))
+  const grouped = papers && subsets.length > 1
+  const [expanded, expand] = useState<string>()
+  const last = useRef<HTMLButtonElement>()
+  const preview = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (show) preview.current?.querySelector('button')?.focus()
+    else last.current?.focus({ preventScroll: true })
+  }, [show])
   const unresolved = manual
     ? available.filter((i) => {
         const d = choice(i)
@@ -1016,7 +1024,7 @@ function Batch({ r, c, base, readOnly, period }: Context & { period?: string }) 
     : []
   return (
     <ReviewPage>
-      <Back to={base}>{papers ? 'All semesters' : c.rule.title}</Back>
+      {!show && <Back to={base}>{papers ? 'All semesters' : c.rule.title}</Back>}
       <Title
         sub={[
           r.status.name,
@@ -1026,55 +1034,93 @@ function Batch({ r, c, base, readOnly, period }: Context & { period?: string }) 
       >
         {papers ? 'Review exam papers' : 'Review matches'}
       </Title>
-      <Note>
-        {papers
-          ? 'Each listed paper matches the course, session and semester on its exam timetable.'
-          : 'Review these versions against the applicable requirement.'}
-      </Note>
+      {show && (
+        <div className="ky-stack" ref={preview}>
+          <Back onClick={() => open(undefined)}>
+            {papers ? 'Back to papers' : 'Back to matches'}
+          </Back>
+          <Inspect key={revKey(show)} source={show} history compact />
+        </div>
+      )}
       {rows.length > 0 ? (
-        <div className="qa-table qa-ruleline qa-batches">
+        <div className="qa-table qa-ruleline qa-batches" hidden={!!show}>
           {subsets.map((t) => {
             const series = rows.filter((i) => i.period === t)
+            const selected = series.filter((i) => ids.includes(i.id)).length
+            const included = !grouped || expanded === t
             return (
               <section key={t}>
                 <Card
                   title={termTitle(t)}
                   icon={<BoxIcon icon={CalendarDays} />}
-                  right={<TermStatus items={series} />}
-                />
-                {series.map((i) => {
-                  const m = firstOption(i)
-                  return (
-                    m && (
-                      <div key={i.id} className="ky-batch">
-                        <Tick
-                          disabled={pending}
-                          checked={ids.includes(i.id)}
-                          set={(yes) => pick(flip(ids, i.id, yes))}
-                        >
-                          {i.course?.code || (i.kind === 'calendar' ? i.period : i.title)}
-                        </Tick>
-                        <Btn className="qa-lean" onClick={() => open(m.proof)}>
-                          {fileLabel(m.record.title)} · {labelAt(m.proof)}
-                        </Btn>
-                        {manual && ids.includes(i.id) && (
-                          <fieldset disabled={pending} className="ky-batch-confirm">
-                            <legend className="qa-micro">
-                              {i.course?.code || i.period} · Confirm this version
-                            </legend>
-                            <Manual
-                              checks={c.rule.checks}
-                              chosen={choice(i).checks}
-                              set={(checks) => edit(i.id, { checks })}
-                              reason={choice(i).reason}
-                              note={(reason) => edit(i.id, { reason })}
-                            />
-                          </fieldset>
-                        )}
-                      </div>
+                  sub={grouped ? series.map((i) => i.course?.code).join(' · ') : undefined}
+                  right={
+                    selected === series.length ? (
+                      <TermStatus items={series} />
+                    ) : (
+                      <Status value={selected + ' of ' + series.length + ' selected'} />
                     )
-                  )
-                })}
+                  }
+                  {...(grouped
+                    ? {
+                        'aria-expanded': included,
+                        disabled: pending,
+                        onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
+                          const button = event.currentTarget
+                          expand(included ? undefined : t)
+                          if (!included)
+                            requestAnimationFrame(() => {
+                              const list = button.closest<HTMLElement>('.qa-batches')
+                              if (list)
+                                list.scrollTop +=
+                                  button.getBoundingClientRect().top -
+                                  list.getBoundingClientRect().top
+                            })
+                        },
+                      }
+                    : {})}
+                />
+                {included &&
+                  series.map((i) => {
+                    const m = firstOption(i)
+                    return (
+                      m && (
+                        <div key={i.id} className="ky-batch">
+                          <Tick
+                            disabled={pending}
+                            checked={ids.includes(i.id)}
+                            set={(yes) => pick(flip(ids, i.id, yes))}
+                          >
+                            {i.course?.code || (i.kind === 'calendar' ? i.period : i.title)}
+                          </Tick>
+                          <Btn
+                            className="qa-lean"
+                            disabled={pending}
+                            onClick={(event) => {
+                              last.current = event.currentTarget
+                              open(m.proof)
+                            }}
+                          >
+                            {fileLabel(m.record.title)} · {labelAt(m.proof)}
+                          </Btn>
+                          {manual && ids.includes(i.id) && (
+                            <fieldset disabled={pending} className="ky-batch-confirm">
+                              <legend className="qa-micro">
+                                {i.course?.code || i.period} · Confirm this version
+                              </legend>
+                              <Manual
+                                checks={c.rule.checks}
+                                chosen={choice(i).checks}
+                                set={(checks) => edit(i.id, { checks })}
+                                reason={choice(i).reason}
+                                note={(reason) => edit(i.id, { reason })}
+                              />
+                            </fieldset>
+                          )}
+                        </div>
+                      )
+                    )
+                  })}
               </section>
             )
           })}
@@ -1082,38 +1128,45 @@ function Batch({ r, c, base, readOnly, period }: Context & { period?: string }) 
       ) : (
         <Note>There are no current matches available for batch approval.</Note>
       )}
-      {show && <Inspect key={revKey(show)} source={show} history close={() => open(undefined)} />}
-      {!!unresolved.length && (
-        <Note>
-          Confirm every check and cite your findings for each selected version.{' '}
-          {unit(unresolved.length, 'record')} remaining.
-        </Note>
+      {!show && (
+        <>
+          {!!unresolved.length && (
+            <Note>
+              Confirm every check and cite your findings for each selected version.{' '}
+              {unit(unresolved.length, 'record')} remaining.
+            </Note>
+          )}
+          <Feedback error={error} pending={pending} />
+          <Footer>
+            <span className="qa-hint">
+              {c.count
+                ? c.count + ' already accepted'
+                : available.length + ' of ' + rows.length + ' selected'}
+            </span>
+            {auth.roles.includes('reviewer') && !readOnly && available.length > 0 ? (
+              <Next
+                icon={Check}
+                disabled={pending || !!unresolved.length}
+                onClick={() =>
+                  void run(async () => {
+                    await call('decideEvidence', {
+                      ...touch(r),
+                      check: c.id,
+                      picks: available.map(choice),
+                    })
+                    go(base)
+                    notify(unit(available.length, papers ? 'paper' : 'file') + ' accepted.')
+                  })
+                }
+              >
+                Accept {unit(available.length, papers ? 'paper' : 'file')}
+              </Next>
+            ) : (
+              <Btn to={base}>Done</Btn>
+            )}
+          </Footer>
+        </>
       )}
-      <Feedback error={error} pending={pending} />
-      <Footer>
-        <span className="qa-hint">{c.count} already accepted</span>
-        {auth.roles.includes('reviewer') && !readOnly && available.length > 0 ? (
-          <Next
-            icon={Check}
-            disabled={pending || !!unresolved.length}
-            onClick={() =>
-              void run(async () => {
-                await call('decideEvidence', {
-                  ...touch(r),
-                  check: c.id,
-                  picks: available.map(choice),
-                })
-                go(base)
-                notify(unit(available.length, papers ? 'paper' : 'file') + ' accepted.')
-              })
-            }
-          >
-            Accept {unit(available.length, papers ? 'paper' : 'file')}
-          </Next>
-        ) : (
-          <Btn to={base}>Done</Btn>
-        )}
-      </Footer>
     </ReviewPage>
   )
 }

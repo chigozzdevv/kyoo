@@ -71,6 +71,12 @@ body{margin-left:var(--ky-frame-left,0px);width:var(--ky-frame-width,auto)}
 #qa-desk .ky-detail{font-size:14px;min-width:0}
 #qa-desk .ky-detail>summary{font-weight:510;color:var(--qa-dim);cursor:pointer;line-height:1.6}
 #qa-desk .ky-detail[open]>summary{margin-bottom:14px}
+#qa-desk .qa-batches[hidden]{display:none}
+#qa-desk .qa-batches{max-height:328px;overflow:auto;scroll-padding-block:4px}
+#qa-desk .qa-batches>section{flex:none;min-width:0}
+#qa-desk .qa-batches button.qa-cardrow{min-height:54px;padding-block:6px}
+#qa-desk .qa-batches .qa-cardrow[aria-expanded=true] .qa-smallchev{transform:rotate(90deg)}
+#qa-desk .qa-batches .qa-cardrow .qa-micro{white-space:normal;overflow-wrap:anywhere}
 #qa-desk .ky-batch{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;padding:4px 6px}
 #qa-desk .ky-batch button{text-align:left;white-space:normal;overflow-wrap:anywhere}
 #qa-desk .qa-comparison button.qa-preview{text-align:left;width:100%}

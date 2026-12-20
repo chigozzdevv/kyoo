@@ -371,7 +371,7 @@ export function caseMilestones(r: Review) {
       id: 'internal',
       label: 'Internal review',
       date: next.next,
-      path: 'outcome',
+      path: 'outcome/monitor',
       owner: next.owner,
       reminders: next.reminders,
     })
@@ -381,7 +381,7 @@ export function caseMilestones(r: Review) {
           id: 'condition-' + i,
           label: 'Decision condition',
           date: c.due,
-          path: 'outcome',
+          path: 'outcome/condition/' + i,
           owner: next.owner,
           reminders: next.reminders,
         })
@@ -391,7 +391,7 @@ export function caseMilestones(r: Review) {
         id: 'report',
         label: 'Required report',
         date: result.report.due,
-        path: 'outcome',
+        path: 'outcome/report',
         owner: next.owner,
         reminders: next.reminders,
       })

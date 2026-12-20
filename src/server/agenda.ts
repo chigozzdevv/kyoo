@@ -113,7 +113,7 @@ export function submissionEvents(id: string, r: Review, p: Packet, now: string) 
       event.label === 'Internal review' ? 'Next internal review' : event.label,
       action,
       event.date,
-      ready ? p.guide.officer : event.owner,
+      ready || event.id === 'report' ? p.guide.officer : event.owner,
       urgent,
     )
   }
@@ -121,7 +121,13 @@ export function submissionEvents(id: string, r: Review, p: Packet, now: string) 
   if (pending?.length)
     add(
       'obligations',
-      followPath(id, 'Outcome'),
+      followPath(
+        id,
+        'Outcome',
+        pending.length === 1 && f.outcome
+          ? 'condition/' + f.outcome.conditions.indexOf(pending[0])
+          : undefined,
+      ),
       pending.length === 1 ? 'Open condition' : pending.length + ' open conditions',
       'Review',
     )

@@ -193,6 +193,11 @@ describe('independent inspection records', () => {
     saveOutcome(c, decision, notice)
     const dates = caseMilestones({ follow: c.f } as Review)
     expect(dates.map((x) => x.date)).toEqual(['2027-02-03', '2027-02-07', '2027-03-05'])
+    expect(dates.map((x) => x.path)).toEqual([
+      'outcome/condition/0',
+      'outcome/report',
+      'outcome/monitor',
+    ])
     expect(() => saveOutcome(c, decision, notice)).toThrow()
   })
   it('respects a documented decision-only process', () => {

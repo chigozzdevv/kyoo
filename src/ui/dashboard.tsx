@@ -642,8 +642,14 @@ export function Summary({
                     right={
                       label === 'Needs attention' || c.status === 'Returned' ? (
                         <Status
-                          value={gaps > 1 ? unit(gaps, 'issue') : c.status}
-                          tone={c.pending ? 'pend' : 'issue'}
+                          value={
+                            active && c.status === 'Not checked'
+                              ? 'Checking'
+                              : gaps > 1
+                                ? unit(gaps, 'issue')
+                                : c.status
+                          }
+                          tone={active || c.pending ? 'pend' : 'issue'}
                         />
                       ) : null
                     }

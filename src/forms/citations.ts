@@ -4,11 +4,17 @@ import { ensure } from '../shared/errors'
 import { NA, normalizeCell } from './calculate'
 import type { Answer, Citation, Question } from './schema'
 
-const months = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ')
+const months =
+  'january february march april may june july august september october november december'.split(' ')
 function iso(year: string, month: string, day: string) {
   const m = /^\d+$/.test(month)
     ? Number(month)
-    : months.indexOf(month.slice(0, 3).toLowerCase()) + 1
+    : months.findIndex(
+        (name) =>
+          name === month.toLowerCase() ||
+          name.slice(0, 3) === month.toLowerCase() ||
+          (name === 'september' && month.toLowerCase() === 'sept'),
+      ) + 1
   const date = year + '-' + String(m).padStart(2, '0') + '-' + day.padStart(2, '0')
   return z.iso.date().safeParse(date).success ? date : ''
 }
@@ -34,8 +40,37 @@ export function verifyExcerpt(s: string | undefined, quote: string) {
     'Select a passage that appears on the cited page or sheet of this revision.',
   )
 }
-const tokens = (s: string) =>
-  Array.from(s.matchAll(/(?:^|[^\d.])(\d+(?:\.\d+)?)(?!\d)/g), (m) => String(Number(m[1])))
+// Compare decimal digits directly. A JS number can round the last cents of a
+// large amount, and splitting on commas lets 1,000 serve as proof for 1 or 0.
+function decimal(raw: string) {
+  const signed = raw
+    .trim()
+    .replace(/^−/, '-')
+    .replace(/^([+-])\s*/, '$1')
+  if (!/^[+-]?(?:\d{1,3}(?:,\d{3})+|\d*)(?:\.\d+)?$/.test(signed)) return signed
+  const [whole, fraction = ''] = signed.replaceAll(',', '').replace(/^[+-]/, '').split('.')
+  const int = whole.replace(/^0+(?=\d)/, '') || '0'
+  const sub = fraction.replace(/0+$/, '')
+  return (signed.startsWith('-') && (int !== '0' || sub) ? '-' : '') + int + (sub ? '.' + sub : '')
+}
+
+const tokens = (source: string) => {
+  const text = source.replace(/(?<=\d)[\u00a0\u202f](?=\d{3}\b)/gu, '').normalize('NFKC')
+  return Array.from(text.matchAll(/(?<!\d)(?:[+−-][ \t]*)?(?:\d+(?:[.,]\d+)*|\.\d+)/gu), (m) =>
+    decimal(m[0]),
+  )
+}
+
+function citedWords(passages: string[], value: string) {
+  const words = normalized(value)
+  return !!words && passages.some((p) => (' ' + normalized(p) + ' ').includes(' ' + words + ' '))
+}
+
+function establishmentPassages(s: string) {
+  return s.split(
+    /(?:[;\n]\s*(?=[a-z])|(?<=[.!?])\s+(?=[a-z])|[, ]+(?:and|but|while|whereas)\s+(?=(?:the\s+)?(?:first|admissions?|intake|department|established|founded)\b))/i,
+  )
+}
 export function covered(c: Citation, n: number) {
   return n >= (c.first ?? 1) && n <= (c.last ?? Number.MAX_SAFE_INTEGER)
 }
@@ -58,13 +93,15 @@ export function factCheck(f: Question, a: Answer, passages: string[], calculated
   if (a.na || f.kind === 'attachment') return
   const text = passages.join('\n')
   if (f.kind === 'date') {
-    const dates = dateOptions(text)
+    const dates = [...new Set(passages.flatMap(dateOptions))]
     ensure(
       dates.includes(a.value),
       'The cited passage does not establish this date. Cite the source showing it.',
     )
     if (f.id === 'established') {
-      const selected = passages.filter((s) => dateOptions(s).includes(a.value))
+      const selected = passages
+        .flatMap(establishmentPassages)
+        .filter((s) => dateOptions(s).includes(a.value))
       ensure(
         selected.some(
           (s) =>
@@ -84,7 +121,9 @@ export function factCheck(f: Question, a: Answer, passages: string[], calculated
       c,
       words: ' ' + normalized(passages[i]) + ' ',
       dates: new Set(dateOptions(passages[i])),
-      numbers: new Set(tokens(passages[i])),
+      numbers: new Set(
+        tokens(passages[i].replace(/\b(?:19|20)\d{2}\s*\/\s*(?:\d{4}|\d{2})\b/g, ' ')),
+      ),
     }))
     for (const [index, row] of a.rows.entries()) {
       const allowed = citations.filter((v) => covered(v.c, index + 1))
@@ -93,7 +132,7 @@ export function factCheck(f: Question, a: Answer, passages: string[], calculated
         if (!col || normalizeCell(v) === NA) continue
         let supported = true
         if (['year', 'count', 'number', 'money', 'percent'].includes(col.type))
-          supported = allowed.some((s) => s.numbers.has(String(Number(v))))
+          supported = allowed.some((s) => s.numbers.has(decimal(v)))
         else if (col.type === 'date') supported = allowed.some((s) => s.dates.has(v))
         else if (col.type === 'session')
           supported = allowed.some((s) => s.words.includes(' ' + normalized(v) + ' '))
@@ -111,14 +150,14 @@ export function factCheck(f: Question, a: Answer, passages: string[], calculated
   }
   if (f.kind === 'choice') {
     ensure(
-      normalized(text).includes(normalized(a.value)) || a.reason.length >= 8,
+      citedWords(passages, a.value) || a.reason.length >= 8,
       'Explain how the source supports this choice.',
     )
     return
   }
   if (f.kind === 'text')
     ensure(
-      normalized(text).includes(normalized(a.value)) && normalized(a.value).length,
+      citedWords(passages, a.value),
       'Cite the exact value in the record. Use the full passage if it covers several lines.',
     )
   const supported = new Set(tokens([text, ...calculated].join('\n')))

@@ -78,6 +78,69 @@ describe('answer provenance', () => {
     expect(() => factCheck(f, a, ['2024/25 1 2 3 4 0'])).toThrow(/Row 2/)
     factCheck(f, a, ['Returns 2024/25 1 2 3 4 0 and 2025/26 1 2 3 4 0'])
   })
+  it('keeps financial precision, grouping and signs when checking totals and quoted numbers', () => {
+    const f = {
+      id: 'cost',
+      title: 'Cost',
+      kind: 'table' as const,
+      columns: [{ title: 'Amount', type: 'money' as const }],
+    }
+    const verify = (value: string, passage: string) =>
+      factCheck(f, { ...fact, value: '', rows: [[value]] }, [passage])
+    verify('1000', 'Budget 1,000.00')
+    verify('1250.9', 'Amount 1,250.90')
+    verify('1000', 'Amount 1\u202f000')
+    verify('999999999999999.01', 'Amount 999,999,999,999,999.01')
+    for (const [value, passage] of [
+      ['1', '1,000'],
+      ['0', '1,000'],
+      ['5', '-5'],
+      ['5', '−5'],
+      ['25', '2024/25'],
+      ['5', '0.5'],
+      ['45', '4,5'],
+      ['999999999999999.01', '999999999999999.02'],
+    ])
+      expect(() => verify(value, passage), passage).toThrow(/Amount/)
+    const narrative = { ...f, kind: 'narrative' as const }
+    expect(() =>
+      factCheck(narrative, { ...fact, value: 'There were 5.' }, ['The change was -5.']),
+    ).toThrow(/number/)
+    factCheck(
+      narrative,
+      { ...fact, value: 'The cost was 1500.25.' },
+      ['See approved calculations.'],
+      ['1,500.25'],
+    )
+  })
+  it('matches whole source words within one citation and separates establishment from intake', () => {
+    const text = { id: 'title', title: 'Name', kind: 'text' as const }
+    expect(() => factCheck(text, { ...fact, value: 'Art' }, ['Artificial Intelligence'])).toThrow(
+      /exact/,
+    )
+    factCheck(text, { ...fact, value: 'Art' }, ['School of Art.'])
+    expect(() =>
+      factCheck(text, { ...fact, citations: [cite, cite], value: 'Art History' }, [
+        'Art',
+        'History',
+      ]),
+    ).toThrow(/exact/)
+    expect(() =>
+      factCheck({ ...text, kind: 'choice' }, { ...fact, value: 'No', reason: '' }, ['Nocturnal']),
+    ).toThrow(/Explain/)
+    expect(dateOptions('1 Mayhem 2024 or 1 Marching 2024')).toEqual([])
+    expect(dateOptions('3 Sept. 2024')).toEqual(['2024-09-03'])
+    const f = getField(ssf, 'established')
+    const source = 'Department established on 10 October 2012. First intake 12 October 2013.'
+    expect(() => factCheck(f, { ...fact, value: '2013-10-12' }, [source])).toThrow(/intake/)
+    expect(() =>
+      factCheck(f, { ...fact, value: '2013-10-12' }, ['First intake\n12 October 2013']),
+    ).toThrow(/intake/)
+    expect(() =>
+      factCheck(f, { ...fact, citations: [cite, cite] }, ['Established on 10', 'October 2012']),
+    ).toThrow(/date/)
+    factCheck(f, fact, [source])
+  })
   it('atomically keeps concurrent corrections and frozen answer history separate', async () => {
     const db = database()
     const a = db(),

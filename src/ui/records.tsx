@@ -15,6 +15,7 @@ import {
 import { useState } from 'react'
 import { academic } from '../shared/access'
 import { ensure } from '../shared/errors'
+import { isPageCandidate, pageIdentity } from '../shared/page'
 import { checkSelection, pastedSource } from '../shared/paste'
 import {
   allowedTypes,
@@ -445,7 +446,13 @@ export function Lookup({
     show('')
     info(undefined)
   }
-  function find(after?: string, attachment?: RecordInfo, graph?: Ref, storage = false) {
+  function find(
+    after?: string,
+    attachment?: RecordInfo,
+    graph?: Ref,
+    storage = false,
+    related = false,
+  ) {
     if (!after) clear()
     void run(async () => {
       const f = storage ? await call('storage', {}) : attachment
@@ -457,31 +464,29 @@ export function Lookup({
         info(v.results.length ? '' : 'No attachments on this page.')
         return
       }
-      if (graph) {
-        choose('Teamwork Graph')
-        setStart(graph)
+      let follow = graph
+      if (!graph && provider === 'Confluence' && isPageCandidate(query)) {
+        const id = pageIdentity(query, origin)
+        const record = await call('pageById', { id })
+        if (!related) {
+          results([record])
+          return
+        }
+        follow = record.ref
       }
-      if (
-        !graph &&
-        provider === 'Confluence' &&
-        (/^\d+$/.test(query.trim()) || /^https?:/.test(query.trim()))
-      ) {
-        const url = query.trim()
-        if (!/^\d+$/.test(url))
-          ensure(new URL(url).origin === origin, 'Use a Confluence page on this site.')
-        const id = /^\d+$/.test(url) ? url : url.match(/(?:\/pages\/|pageId=)(\d+)/)?.[1]
-        ensure(
-          id,
-          'Open the published Confluence page, then paste its address or numerical page ID.',
-        )
-        results([await call('pageById', { id })])
-        return
+      if (follow) {
+        choose('Teamwork Graph')
+        setStart(follow)
       }
       const d = await call('discover', {
-        term: query,
+        term: follow || provider === 'Teamwork Graph' ? '' : query,
         space: space || undefined,
-        anchor: (graph ?? start) ? baseRef((graph ?? start) as Ref) : undefined,
-        source: graph ? 'Teamwork Graph' : provider,
+        anchor: follow
+          ? baseRef(follow)
+          : provider === 'Teamwork Graph' && start
+            ? baseRef(start)
+            : undefined,
+        source: follow ? 'Teamwork Graph' : provider,
         after,
       })
       const options = d.results.filter((r) => !onlyPage || r.ref.kind === 'page')
@@ -561,6 +566,16 @@ export function Lookup({
           <Search />
           {provider === 'Teamwork Graph' ? 'Follow links' : 'Search'}
         </Btn>
+        {provider === 'Confluence' && isPageCandidate(query) && (
+          <Btn
+            className="qa-lean"
+            disabled={pending}
+            onClick={() => find(undefined, undefined, undefined, false, true)}
+          >
+            <GitFork />
+            Find related
+          </Btn>
+        )}
         {academic(auth.roles) && !onlyPage && (
           <Btn
             className="qa-lean"

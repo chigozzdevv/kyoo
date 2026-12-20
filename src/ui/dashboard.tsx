@@ -22,6 +22,7 @@ import {
   isGap,
   type PresentedCheck,
   type PreviewScan,
+  plannedTarget,
   type ReviewCard,
   requestPath,
   reviewPath,
@@ -69,7 +70,9 @@ export function useReviewList() {
   const { tick } = useDesk()
   const state = useLoad(() => call('reviewList', {}), String(tick))
   const { run, pending, error } = useAction()
-  const [extra, add] = useState<Output<'reviewList'>[]>([])
+  type Page = Output<'reviewList'>
+  const [loaded, add] = useState<{ base: Page; pages: Page[] }>()
+  const extra = loaded && loaded.base === state.data ? loaded.pages : []
   const all = [...(state.data?.list ?? []), ...extra.flatMap((x) => x.list)].sort(
     (a, b) => Number(a.eligible) - Number(b.eligible) || a.name.localeCompare(b.name),
   )
@@ -80,8 +83,10 @@ export function useReviewList() {
       disabled={pending}
       onClick={() =>
         void run(async () => {
+          const base = state.data
+          if (!base) return
           const d = await call('reviewList', { after: next })
-          add((existing) => [...existing, d])
+          add({ base, pages: [...extra, d] })
         })
       }
     >
@@ -91,6 +96,7 @@ export function useReviewList() {
   return {
     state,
     all,
+    hasMore: Boolean(next),
     links: (
       <>
         {more}
@@ -109,12 +115,12 @@ function hint(b: ReviewCard) {
 }
 export function Library() {
   const { auth } = useDesk()
-  const { state, links, all } = useReviewList()
+  const { state, links, all, hasMore } = useReviewList()
   if (!state.data) return <Loading state={state} />
   return (
     <main className="qa-overview qa-arrive">
       <HomeTitle
-        context={unit(all.length, 'checklist')}
+        context={unit(all.length, 'checklist') + (hasMore ? ' shown' : '')}
         action={canPlan(auth.roles) ? <NewReview /> : null}
       >
         Checklists
@@ -138,7 +144,7 @@ export function Library() {
             <Chevron />
           </Btn>
         ))}
-        {!all.length && <div className="qa-work-empty">No reviews yet.</div>}
+        {!all.length && !hasMore && <div className="qa-work-empty">No reviews yet.</div>}
         {links}
       </div>
     </main>
@@ -146,7 +152,7 @@ export function Library() {
 }
 export function ProgrammeReviews({ id }: { id: string }) {
   const { auth } = useDesk()
-  const { state, all, links } = useReviewList()
+  const { state, all, links, hasMore } = useReviewList()
   const rows = all.filter((b) => b.programme === id)
   return (
     <section className="qa-agenda">
@@ -155,9 +161,13 @@ export function ProgrammeReviews({ id }: { id: string }) {
         <Work label={description(b)} key={b.id} sub={hint(b)} to={reviewPath(b.id)} />
       ))}
       {state.data && !rows.length && (
-        <span className="qa-hint">No reviews for this programme.</span>
+        <span className="qa-hint">
+          {hasMore
+            ? 'Check the remaining reviews for this programme.'
+            : 'No reviews for this programme.'}
+        </span>
       )}
-      <Feedback error={state.error} />
+      {!state.data && <LoadingList error={state.error} retry={state.retry} />}
       {links}
     </section>
   )
@@ -183,7 +193,7 @@ async function calendar() {
 export function Overview({ tasks = [], banner }: { tasks?: Attention[]; banner?: ReactNode }) {
   const { auth, tick } = useDesk()
   const calendarRows = useLoad(calendar, String(tick))
-  const { state, all, links } = useReviewList()
+  const { state, all, links, hasMore } = useReviewList()
   const day = today(auth.site?.zone || 'UTC')
   const focus: Attention[] = [...tasks.filter((t) => !t.due || t.due <= day)]
   const upcoming: Attention[] = tasks.filter((t) => t.due && t.due > day)
@@ -218,7 +228,7 @@ export function Overview({ tasks = [], banner }: { tasks?: Attention[]; banner?:
         action: b.changed ? 'Recheck' : b.eligible ? 'Prepare' : 'Review',
       })
     for (const [label, due] of [
-      ['Internal review', b.target],
+      ['Internal review', plannedTarget(b, calendarRows.data ?? [])],
       [b.confirmed ? 'Visit' : 'Provisional visit', b.visit],
     ]) {
       if (!due) continue
@@ -255,20 +265,19 @@ export function Overview({ tasks = [], banner }: { tasks?: Attention[]; banner?:
       <ImpactAlert />
       <section className="qa-agenda">
         <h2>Needs attention</h2>
-        {!calendarRows.data && (
+        {calendarRows.error && (
           <LoadingList error={calendarRows.error} retry={calendarRows.retry} />
         )}
-        {!state.data ? (
-          <LoadingList error={state.error} retry={state.retry} />
-        ) : focus.length ? (
-          focus.map(entry)
-        ) : (
-          calendarRows.data && (
-            <div className="qa-work-empty">
-              <CheckCircle2 />
-              No reviews waiting for you.
-            </div>
-          )
+        {state.error && <LoadingList error={state.error} retry={state.retry} />}
+        {focus.map(entry)}
+        {((!state.data && !state.error) || (!calendarRows.data && !calendarRows.error)) && (
+          <LoadingList retry={state.retry} />
+        )}
+        {state.data && calendarRows.data && !focus.length && !hasMore && (
+          <div className="qa-work-empty">
+            <CheckCircle2 />
+            No reviews waiting for you.
+          </div>
         )}
         {links}
       </section>
@@ -278,7 +287,7 @@ export function Overview({ tasks = [], banner }: { tasks?: Attention[]; banner?:
           {upcoming.sort((a, b) => String(a.due).localeCompare(String(b.due))).map(scheduled)}
         </section>
       )}
-      {state.data && !upcoming.length && !focus.length && (
+      {state.data && calendarRows.data && !hasMore && !upcoming.length && !focus.length && (
         <Btn className="qa-lastlink" to="checklists">
           <span className="qa-work-link">
             View checklists <ArrowRight />

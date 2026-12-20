@@ -235,6 +235,22 @@ export type ReviewCard = {
   prior?: string
   at: number
   needsAttention?: boolean
+  fromDecision?: { id: string; due: string }
+}
+// Only suppress a planning date if the *same* obligation is already visible.
+// A restricted parent or a rescheduled cycle still needs its own visible date.
+export function plannedTarget(
+  card: Pick<ReviewCard, 'target' | 'fromDecision'>,
+  visible: { id: string; due?: string }[],
+) {
+  const link = card.fromDecision
+  if (
+    link &&
+    card.target === link.due &&
+    visible.some((x) => x.id === link.id + '/internal' && x.due === link.due)
+  )
+    return
+  return card.target
 }
 export type ItemDecision = { id: string; matches: string[]; checks: string[]; reason: string }
 export const decision = z.strictObject({

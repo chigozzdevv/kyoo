@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { linkCycle, nextObligation } from '../src/server/cycles'
 import { blankFollow, caseMilestones } from '../src/shared/follow'
-import type { Review } from '../src/shared/review'
+import { plannedTarget, type Review } from '../src/shared/review'
 import { nuc } from '../src/standards/nuc'
 import { database } from './db'
 
@@ -81,6 +81,21 @@ it('plans one distinct next cycle without discharging a deadline or changing the
   expect(old.filed).toEqual(parent.data.filed)
   expect(caseMilestones(old)).toEqual(caseMilestones(parent.data))
   expect(() => nextObligation(old)).toThrow(/already linked/)
+})
+it('shows one calendar date for a linked cycle without hiding an independent, inaccessible or revised date', () => {
+  const target = '2027-03-01'
+  const due = [{ id: 'parent/internal', due: target }]
+  const fromDecision = { id: 'parent', due: target }
+  expect(plannedTarget({ target, fromDecision }, due)).toBeUndefined()
+  expect(plannedTarget({ target }, due)).toBe(target)
+  expect(plannedTarget({ target, fromDecision }, [])).toBe(target)
+  expect(plannedTarget({ target, fromDecision }, [{ id: 'parent/condition-0', due: target }])).toBe(
+    target,
+  )
+  expect(
+    plannedTarget({ target, fromDecision }, [{ id: 'parent/internal', due: '2027-03-02' }]),
+  ).toBe(target)
+  expect(plannedTarget({ target: '2027-04-01', fromDecision }, due)).toBe('2027-04-01')
 })
 it('rejects unrelated reviews, reusing a filed cycle and following an earlier campus', async () => {
   const { store, parent, child } = await start()

@@ -12,18 +12,18 @@ import { Inspect, Upload } from './records'
 type State = Output<'sharedCalendars'>
 type Shared = State['uses'][number]
 export function CalendarUses({ r, reload }: { r: ReviewView; reload: () => void }) {
-  const { auth, notify, go } = useDesk()
+  const { auth, notify, go, tick } = useDesk()
   const state = useLoad(
     () => call('sharedCalendars', { id: r.status.id }),
-    r.status.id + r.status.version,
+    [r.status.id, r.status.version, tick].join('|'),
   )
-  const [more, add] = useState<State>()
+  const [more, add] = useState<{ base: State; combined: State }>()
   const [source, inspect] = useState<Proof>()
   const [update, revise] = useState<Shared>()
   const [confirmed, enable] = useState(false)
   const { pending, error, run } = useAction()
   const base = reviewPath(r.status.id)
-  const data = more || state.data
+  const data = more && more.base === state.data ? more.combined : state.data
   if (!data)
     return (
       <Screen>
@@ -201,7 +201,8 @@ export function CalendarUses({ r, reload }: { r: ReviewView; reload: () => void 
           onClick={() =>
             void run(async () => {
               const page = await call('sharedCalendars', { id: r.status.id, after: data.more })
-              add({ ...page, uses: [...data.uses, ...page.uses] })
+              if (state.data)
+                add({ base: state.data, combined: { ...page, uses: [...data.uses, ...page.uses] } })
             })
           }
         >

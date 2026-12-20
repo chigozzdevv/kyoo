@@ -329,6 +329,7 @@ export function card(row: Revision<Review>, checks: PresentedCheck[], can: Acces
       0,
     ),
     target: r.plan.target,
+    fromDecision: r.fromDecision && { id: r.fromDecision.id, due: r.fromDecision.due },
     visit: r.plan.visit,
     confirmed: r.plan.confirmed,
     at: row.at,

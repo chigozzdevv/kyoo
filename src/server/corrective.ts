@@ -1,3 +1,4 @@
+import { verifyExcerpt } from '../forms/citations'
 import { creatable, requireJira } from '../integrations/jira'
 import { rawSource, verifyCurrent } from '../integrations/sources'
 import { today } from '../shared/access'
@@ -15,6 +16,7 @@ import { correctiveFor, dueWithin } from './followChecks'
 import { type Action, openFinding } from './inspections'
 import { receive } from './officialRecord'
 import { syncAfterSave } from './requests'
+import { extract } from './text'
 import { askForRecord } from './workflow'
 
 export async function assignCorrection(c: Active, v: LoadedCase, a: Action<'assign'>, op: string) {
@@ -60,13 +62,13 @@ export async function readyCorrection(c: Active, v: LoadedCase, item: Finding) {
   const raw = await rawSource(c, proof)
   ensure(proof.kind === 'file', 'Provide a final file for delivery.')
   await outward(raw.title, raw.bytesData, v.saved.data.edition.code)
-  return { w, proof, round, author: raw.author }
+  return { w, proof, round, author: raw.author, raw }
 }
 export async function approveCorrection(c: Active, v: LoadedCase, a: Action<'approve'>) {
   allow(c, 'reviewer')
   const item = openFinding(v.state.f, a.finding)
   ensure(item.work === a.work, changed, 'changed')
-  const { proof, round, author } = await readyCorrection(c, v, item)
+  const { proof, round, author, raw } = await readyCorrection(c, v, item)
   mayDecide(c, c.cfg.separate, round.actor)
   mayDecide(c, c.cfg.separate, author)
   ensure(
@@ -77,6 +79,10 @@ export async function approveCorrection(c: Active, v: LoadedCase, a: Action<'app
     !v.state.abet || !/(?:https?:\/\/|www\.)/i.test(a.body),
     'Use a self-contained ABET response without external links.',
   )
+  if (v.state.abet) {
+    const pdf = await extract(raw.title, raw.bytesData)
+    verifyExcerpt(pdf.parts.join('\n'), a.body)
+  }
   await verifyCurrent(c, [proof])
   item.approval = { ...stamp(c.actor, a.reason), work: a.work, body: a.body, proof }
 }

@@ -163,7 +163,12 @@ export function Upload({
     Object.keys(allowedTypes)
       .map((x) => '.' + x)
       .join(',')
+  function resetValidation() {
+    if (failures.length) report([])
+    if (progress) update('')
+  }
   function clearPaste() {
+    resetValidation()
     setPasting(false)
     onEdit?.(false)
     setName('')
@@ -258,6 +263,7 @@ export function Upload({
               className="qa-lean"
               disabled={pending}
               onClick={() => {
+                resetValidation()
                 setName(copyName)
                 setPasting(true)
                 onEdit?.(true)
@@ -294,7 +300,10 @@ export function Upload({
           <Text
             label="File name"
             value={name}
-            set={setName}
+            set={(value) => {
+              resetValidation()
+              setName(value)
+            }}
             placeholder={filter.includes('.csv') ? 'Record.txt or table.csv' : 'Confirmation.txt'}
             maxLength={146}
             disabled={pending}
@@ -303,7 +312,10 @@ export function Upload({
             <textarea
               rows={6}
               value={body}
-              onChange={(e) => setBody(e.target.value)}
+              onChange={(e) => {
+                resetValidation()
+                setBody(e.target.value)
+              }}
               disabled={pending}
               spellCheck={false}
             />

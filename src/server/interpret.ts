@@ -9,6 +9,7 @@ import {
   verifyCourseScope,
 } from '../shared/changes'
 import { ensure, Problem } from '../shared/errors'
+import { joinThousands, wholeExcerpt } from '../shared/excerpts'
 import type { TextFile } from '../shared/source'
 import type { Rule } from '../shared/standards'
 import { shortId } from './expectations'
@@ -26,11 +27,12 @@ export const suggestion = z.strictObject({
   checks: z.array(line).max(12),
 })
 export const suggested = z.strictObject({ rules: z.array(suggestion).min(1).max(16) })
-export const normalizeQuote = (s: string) => s.normalize('NFKC').replace(/\s+/g, ' ').trim()
+export const normalizeQuote = (s: string) =>
+  joinThousands(s).normalize('NFKC').replace(/\s+/g, ' ').trim()
 export function sourceCites(file: TextFile, rule: Pick<Rule, 'location' | 'quote'>) {
   const text = file.parts[(rule.location || 0) - 1]
   const quote = normalizeQuote(rule.quote || '')
-  return !!text && quote.length >= 8 && normalizeQuote(text).includes(quote)
+  return !!text && quote.length >= 8 && wholeExcerpt(normalizeQuote(text), quote)
 }
 export const methodFor = (s: string): Rule['method'] => {
   if (/\bacademic calendars?\b/i.test(s)) return 'calendar'
@@ -59,9 +61,10 @@ export function verifiedSuggestions(file: TextFile, input: unknown) {
         !canAssist(r.quote) ||
         !canAssist(claims) ||
         !canAssist(r.clause) ||
-        !normalizeQuote(file.parts[r.location - 1])
-          .toLowerCase()
-          .includes(normalizeQuote(r.clause).toLowerCase()) ||
+        !wholeExcerpt(
+          normalizeQuote(file.parts[r.location - 1]).toLowerCase(),
+          normalizeQuote(r.clause).toLowerCase(),
+        ) ||
         !supportsNumbers(r.quote, claims)
       )
     })

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { normalized } from '../shared/directory'
 import { ensure } from '../shared/errors'
+import { joinThousands, wholeExcerpt } from '../shared/excerpts'
 import { NA, normalizeCell } from './calculate'
 import type { Answer, Citation, Question } from './schema'
 
@@ -33,11 +34,11 @@ export function dateOptions(v: string) {
   found.delete('')
   return [...found]
 }
-const white = (s: string) => s.normalize('NFC').replace(/\s+/gu, ' ').trim()
+const white = (s: string) => joinThousands(s).normalize('NFC').replace(/\s+/gu, ' ').trim()
 export function verifyExcerpt(s: string | undefined, quote: string) {
   ensure(
-    s && white(quote).length >= 3 && white(s).includes(white(quote)),
-    'Select a passage that appears on the cited page or sheet of this revision.',
+    s && white(quote).length >= 3 && wholeExcerpt(white(s), white(quote)),
+    'Select a passage from this page or sheet. Include complete words, dates and amounts.',
   )
 }
 // Compare decimal digits directly. A JS number can round the last cents of a
@@ -55,7 +56,7 @@ function decimal(raw: string) {
 }
 
 const tokens = (source: string) => {
-  const text = source.replace(/(?<=\d)[\u00a0\u202f](?=\d{3}\b)/gu, '').normalize('NFKC')
+  const text = joinThousands(source).normalize('NFKC')
   return Array.from(text.matchAll(/(?<!\d)(?:[+−-][ \t]*)?(?:\d+(?:[.,]\d+)*|\.\d+)/gu), (m) =>
     decimal(m[0]),
   )

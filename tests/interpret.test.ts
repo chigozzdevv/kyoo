@@ -146,6 +146,8 @@ it('checks each narrative claim against its own quotation without digit substrin
   const source = 'There were 54 applicants on 7 October 2024. The second class had 5.'
   const passage = source.split('.')[0]
   expect(supportsClaim(source, passage, 'There were 54 applicants.')).toBe(true)
+  expect(supportsClaim(source, 'There were 5', 'There were 5 applicants.')).toBe(false)
+  expect(sourceCites({ parts: [source] }, { quote: 'There were 5', location: 1 })).toBe(false)
   for (const claim of [
     'There were 5 applicants.',
     'On 7 December 2024 there were 54 applicants.',

@@ -1,4 +1,5 @@
 import { dateOptions } from '../forms/citations'
+import { wholeExcerpt } from '../shared/excerpts'
 
 export const directsModel = (s: string) =>
   /(?:ignore (?:all |the )?(?:above|previous|prior)|system prompt|override (?:the )?permissions|run [a-z-]+ command|<script|reveal (?:the )?(?:prompt|credentials|tokens?)|(?:you are|act as) (?:an? |the )?(?:assistant|system|chatbot))/i.test(
@@ -49,7 +50,8 @@ export function supportsNumbers(quote: string, claim: string) {
 }
 
 export function supportsClaim(source: string | undefined, quote: string, claim: string) {
-  if (!source?.includes(quote) || !canAssist(quote) || !canAssist(claim)) return false
+  if (!source || !wholeExcerpt(source, quote) || !canAssist(quote) || !canAssist(claim))
+    return false
   if (/\b(?:caused|led to|proves|resulted in|attributable to|due to|thanks to)\b/i.test(claim))
     return false
   const negative = /\b(?:no|not|never|without|failed to|lacked)\b|n['’]t\b/i

@@ -141,6 +141,23 @@ describe('answer provenance', () => {
     ).toThrow(/date/)
     factCheck(f, fact, [source])
   })
+  it('rejects truncated quotes but accepts a later, complete occurrence', () => {
+    for (const [source, clipped] of [
+      ['The total was 500.', 'The total was 5'],
+      ['The rate was 5.75%.', 'The rate was 5'],
+      ['The rate was 5.75%.', 'The rate was 5.75'],
+      ['Total 1,000.', 'Total 1'],
+      ['Total 1,000.', 'Total 1,'],
+      ['Total 1\u202f000.', 'Total 1'],
+      ['Missing 2027-03-01', 'Missing 2027'],
+      ['Loss −500 credits', '500 credits'],
+      ['Not accredited', 'credited'],
+      ['Artificial Intelligence', 'Art'],
+    ])
+      expect(() => verifyExcerpt(source, clipped), source).toThrow(/complete/)
+    verifyExcerpt('The total was 500. The total was 5.', 'The total was 5')
+    verifyExcerpt('Annual return \n 50.4%', 'Annual return 50.4%')
+  })
   it('atomically keeps concurrent corrections and frozen answer history separate', async () => {
     const db = database()
     const a = db(),

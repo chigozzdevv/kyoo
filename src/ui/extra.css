@@ -14,6 +14,14 @@ body{margin-left:var(--ky-frame-left,0px);width:var(--ky-frame-width,auto)}
 #qa-desk .ky-inline {display:flex;align-items:end;gap:10px;flex-wrap:wrap}
 #qa-desk .ky-grow,#qa-desk .ky-inline>.qa-label{flex:1 1 160px}
 #qa-desk .ky-actions {display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+#qa-desk .qa-hometitle>.ky-actions{grid-area:1/2/3/3}
+@container qa (max-width: 680px) {
+ #qa-desk .qa-hometitle:has(>.ky-actions){grid-template-columns:minmax(0,1fr)}
+ #qa-desk .qa-hometitle>.ky-actions{grid-area:3/1;justify-content:flex-start;margin-top:10px}
+ #qa-desk .qa-hometitle>.ky-actions>.qa-b{flex:1 1 auto;min-width:0}
+ #qa-desk .qa-title:has(.qa-tag){flex-wrap:wrap}
+ #qa-desk .qa-title:has(.qa-tag) h1{flex:1 1 205px}
+}
 #qa-desk .ky-wrap {white-space:pre-wrap;overflow-wrap:anywhere}
 #qa-desk .ky-narrow {max-width:680px;margin-inline:auto}
 #qa-desk button.qa-identity {width:100%;text-align:left}

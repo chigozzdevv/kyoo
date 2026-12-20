@@ -9,6 +9,7 @@ import {
   scheduleColumns,
 } from '../shared/directory'
 import { ensure } from '../shared/errors'
+import { requestPath } from '../shared/review'
 import { baseRef, labelAt, type RecordInfo, revKey } from '../shared/source'
 import { call, Feedback, Loading, type Output, useAction, useDesk, useLoad } from './client'
 import { ProgrammeReviews } from './dashboard'
@@ -192,7 +193,8 @@ function OneProgramme({ id }: { id: string }) {
   if (!state.data) return <Loading state={state} />
   const p = state.data
   if (path[2] === 'edit' && canPlan(auth.roles)) return <Edit profile={p} members={p.members} />
-  if (path[2] === 'timetable' && auth.roles.includes('reviewer')) return <Timetable profile={p} />
+  if (path[2] === 'timetable' && auth.roles.includes('reviewer'))
+    return path[5] ? <RequestedTimetable profile={p} /> : <Timetable profile={p} />
   if (path[2] === 'records') return <Records profile={p} />
   return <ProfileView profile={p} />
 }
@@ -367,14 +369,51 @@ function Records({ profile }: { profile: Profile }) {
     </Screen>
   )
 }
-function Timetable({ profile: p }: { profile: Profile }) {
+function RequestedTimetable({ profile }: { profile: Profile }) {
+  const { path } = useDesk()
+  const [, , , id, work, item] = path
+  const state = useLoad(async () => {
+    const d = await call('requestDetail', { id, work })
+    const i = d.items.find((i) => i.need.id === item)
+    const file = i?.candidate
+    ensure(
+      d.programme === profile.id &&
+        i?.need.kind === 'baseline' &&
+        file &&
+        !file.stale &&
+        !i.ready &&
+        !i.rounds.at(-1)?.review,
+      'Check the current request and programme first.',
+    )
+    const rows = await call('reviewSchedule', { id: profile.id, source: baseRef(file.proof) })
+    return { rows, file: file.record }
+  }, path.join('/'))
+  const back = requestPath(id, work) + '/entry/' + item
+  if (!state.data)
+    return (
+      <Screen>
+        <Back to={back}>Review timetable</Back>
+        <Loading state={state} />
+      </Screen>
+    )
+  return <Timetable profile={profile} initial={state.data} returnPath={back} />
+}
+function Timetable({
+  profile: p,
+  initial,
+  returnPath,
+}: {
+  profile: Profile
+  initial?: { rows: Output<'reviewSchedule'>; file: RecordInfo }
+  returnPath?: string
+}) {
   const { go, notify } = useDesk()
-  const [source, pick] = useState<RecordInfo>()
-  const [rows, review] = useState<Output<'reviewSchedule'>>()
+  const [source, pick] = useState<RecordInfo | undefined>(initial?.file)
+  const [rows, review] = useState<Output<'reviewSchedule'> | undefined>(initial?.rows)
   const [confirmed, confirm] = useState(false)
   const [reason, reasoning] = useState('')
   const { run, pending, error, warn } = useAction()
-  const back = 'programmes/' + p.id
+  const back = returnPath || 'programmes/' + p.id
   function choose(r: RecordInfo) {
     pick(r)
     review(undefined)
@@ -396,17 +435,21 @@ function Timetable({ profile: p }: { profile: Profile }) {
       {source ? (
         <div className="ky-stack">
           <Card title={source.title} sub={labelAt(source.ref)} />
-          <Btn
-            className="qa-lean"
-            disabled={pending}
-            onClick={() => {
-              pick(undefined)
-              review(undefined)
-              warn('')
-            }}
-          >
-            Choose a different timetable
-          </Btn>
+          {initial ? (
+            <Inspect source={source.ref} />
+          ) : (
+            <Btn
+              className="qa-lean"
+              disabled={pending}
+              onClick={() => {
+                pick(undefined)
+                review(undefined)
+                warn('')
+              }}
+            >
+              Choose a different timetable
+            </Btn>
+          )}
         </div>
       ) : (
         <Lookup onSelect={choose} anchor={p.anchor?.ref} />

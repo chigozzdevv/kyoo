@@ -13,7 +13,7 @@ import {
   Table2,
 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
-import { canPlan } from '../shared/access'
+import { canPlan, today } from '../shared/access'
 import { ensure } from '../shared/errors'
 import {
   distinct,
@@ -32,6 +32,7 @@ import { HistoryPage, ReviewPage, Status, Summary, touch, who, writable } from '
 import { paper } from './illustration'
 import {
   Back,
+  Badge,
   BoxIcon,
   Btn,
   Card,
@@ -976,6 +977,7 @@ export function Checklist() {
     reload: state.retry,
   }
   const periods = distinct(c.items.filter((i) => i.course).map((i) => i.period))
+  if (view === 'ask' && !props.readOnly && canPlan(auth.roles)) return <Ask {...props} />
   if (view === 'source')
     return (
       <ReviewPage>
@@ -993,4 +995,175 @@ export function Checklist() {
   const item = c.items.find((i) => i.id === target)
   if (view === 'item' && item) return <RecordView {...props} i={item} />
   return <Requirement {...props} />
+}
+
+export const askTitle = (c: PresentedCheck) =>
+  c.items.some((i) => i.kind === 'baseline')
+    ? 'Request exam timetable'
+    : c.rule.method === 'exam'
+      ? 'Request exam papers'
+      : c.rule.method === 'staff'
+        ? 'Request a signed staff list'
+        : 'Request evidence'
+export function recommended(r: ReviewView, c: PresentedCheck) {
+  const history = r.work
+    .filter((w) => w.check === c.id && w.phase !== 'withdrawn')
+    .map((w) => w.assigned)
+  const people = r.members.filter((m) => m.roles.includes('contributor'))
+  const prior =
+    c.rule.method === 'exam'
+      ? [r.exams, r.head, ...history, r.owner]
+      : [r.head, ...history, r.exams, r.owner]
+  return prior.find((id) => id && people.some((m) => m.id === id))
+}
+function Ask({ r, c, base, reload }: Context) {
+  const { auth, go, notify } = useDesk()
+  const gaps = c.items.filter(needsSource)
+  const target = gaps.some((g) => g.kind === 'baseline')
+    ? gaps.filter((i) => i.kind === 'baseline')
+    : gaps
+  const contacts = r.members
+    .filter((m) => m.roles.includes('contributor'))
+    .map((m) => ({
+      id: m.id,
+      name:
+        m.name +
+        (m.id === r.exams
+          ? ' · Exams officer'
+          : m.id === r.head
+            ? ' · HOD'
+            : m.id === auth.actor.id
+              ? ' · You'
+              : ''),
+    }))
+  const [assigned, assign] = useState(recommended(r, c) || '')
+  const [items, choose] = useState(target.map((i) => i.id))
+  const [split, change] = useState(false)
+  const [due, schedule] = useState('')
+  const [note, edit] = useState('')
+  const { run, error, pending } = useAction()
+  const periods = distinct(target.map((i) => i.period).filter(Boolean))
+  const who = contacts.find((m) => m.id === assigned)
+  return (
+    <ReviewPage>
+      <div className="qa-topline">
+        <Back to={base}>{c.rule.title}</Back>
+        <Badge tone="info">
+          <Send /> Jira request
+        </Badge>
+      </div>
+      <Title
+        sub={
+          r.status.name + ' · ' + (periods.length === 1 ? termTitle(periods[0]) : r.status.cycle)
+        }
+      >
+        {askTitle(c)}
+      </Title>
+      <div className="qa-table qa-ruleline">
+        {target.map((i) => (
+          <div className="qa-reviewline" key={i.id}>
+            {split && (
+              <label className="qa-choice">
+                <input
+                  type="checkbox"
+                  aria-label={'Request ' + itemLabel(i)}
+                  checked={items.includes(i.id)}
+                  onChange={(e) => choose(flip(items, i.id, e.target.checked))}
+                />
+              </label>
+            )}
+            <Card
+              title={itemLabel(i)}
+              sub={[periods.length > 1 ? termTitle(i.period) : '', gapDescription(i)]
+                .filter(Boolean)
+                .join(' · ')}
+              icon={<span className="qa-alert">{paper}</span>}
+            />
+          </div>
+        ))}
+      </div>
+      {target.length > 1 && (
+        <Btn
+          className="qa-lean"
+          onClick={() => {
+            if (split) choose(target.map((i) => i.id))
+            change(!split)
+          }}
+        >
+          {split ? 'Request all together' : 'Choose individual records'}
+        </Btn>
+      )}
+      {target.length === 0 ? (
+        <Note>
+          Check the current request or review the linked files before requesting more evidence.
+        </Note>
+      ) : (
+        <>
+          <div className="qa-formrow">
+            <Select
+              label="Send to"
+              choices={contacts}
+              placeholder="Choose a contributor"
+              value={assigned}
+              set={assign}
+            />
+            <Input
+              label="Due date"
+              type="date"
+              required
+              min={today(auth.site?.zone || 'UTC')}
+              value={due}
+              set={schedule}
+            />
+          </div>
+          {!contacts.length && (
+            <Note>Ask the administrator to add a contributor in University settings.</Note>
+          )}
+          {assigned === auth.actor.id && r.separate && (
+            <Note>A different reviewer must approve files you submit.</Note>
+          )}
+          <Memo label="Note (optional)" value={note} set={edit} limit={1700} />
+          <span className="qa-micro">
+            The recipient can see the requested items and this note in Kyoo. Keep private details
+            out of the note.
+          </span>
+        </>
+      )}
+      <Feedback pending={pending} error={error}>
+        <Btn className="qa-lean" onClick={reload}>
+          Check current request
+        </Btn>
+      </Feedback>
+      <Footer>
+        <Btn to={base} className="qa-subtle">
+          Cancel
+        </Btn>
+        <Next
+          icon={Send}
+          disabled={pending || !items.length || !contacts.length}
+          onClick={() =>
+            void run(async () => {
+              ensure(who, 'Choose the person responsible for these records.')
+              ensure(
+                due && due >= today(auth.site?.zone || 'UTC'),
+                'Choose today or a future due date.',
+              )
+              const result = await call('sendRequest', {
+                ...touch(r),
+                request: { items, check: c.id, assigned, due, note },
+              })
+              go(requestPath(r.status.id, result.work))
+              notify(
+                result.issue
+                  ? 'Request saved. ' + result.issue
+                  : 'Request sent to ' + who.name + '.',
+              )
+            })
+          }
+        >
+          Send request
+        </Next>
+      </Footer>
+    </ReviewPage>
+  )
 }

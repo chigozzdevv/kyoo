@@ -14,12 +14,13 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { academic, roleLabels } from '../shared/access'
 import { Context, call, external, history, Loading, useDesk, useLoad } from './client'
-import { Library, Overview } from './dashboard'
+import { Library } from './dashboard'
 import { Checklist } from './evidence'
 import { campus, logo } from './illustration'
 import { Btn, HomeTitle, Note, Screen, Title, Who } from './parts'
 import { New } from './planning'
 import { Programmes } from './programmes'
+import { Requests, useTasks, WorkspaceHome } from './requests'
 import { Setup } from './setup'
 import './kyoo.css'
 import './extra.css'
@@ -132,6 +133,10 @@ function Layout({ children, count = 0 }: { children: ReactNode; count?: number }
 }
 function Workspace() {
   const { auth, path, origin, refresh } = useDesk()
+  const home = !path[0] || path[0] === 'overview'
+  const inbox = path[0] === 'requests' && !path[1]
+  const participant = academic(auth.roles) || auth.roles.includes('contributor')
+  const tasks = useTasks(!!auth.site && participant && (home || inbox), home)
   if (!auth.connected)
     return (
       <Screen>
@@ -161,6 +166,18 @@ function Workspace() {
         <Btn onClick={refresh}>Check access</Btn>
       </Screen>
     )
+  if (participant && path[0] === 'requests')
+    return (
+      <Layout count={tasks.count}>
+        <Requests tasks={tasks} />
+      </Layout>
+    )
+  if (participant && home)
+    return (
+      <Layout count={tasks.count}>
+        <WorkspaceHome tasks={tasks} />
+      </Layout>
+    )
   if (academic(auth.roles)) {
     if (path[0] === 'new' && auth.roles.includes('lead'))
       return (
@@ -169,12 +186,6 @@ function Workspace() {
         </Layout>
       )
     if (path[0] === 'checklists') return <Layout>{path[1] ? <Checklist /> : <Library />}</Layout>
-    if (!path[0] || path[0] === 'overview')
-      return (
-        <Layout>
-          <Overview />
-        </Layout>
-      )
   }
   if (path[0] === 'programmes' && academic(auth.roles))
     return (

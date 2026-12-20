@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allow, assigned, mayDecide, mayShowPanel } from '../src/server/authority'
+import { allow, assigned, contributorOnly, mayDecide, mayShowPanel } from '../src/server/authority'
 import { once } from '../src/server/operations'
 import { type Bounds, restrictedPage } from '../src/server/restrictions'
 import { settings, today } from '../src/shared/access'
@@ -68,6 +68,16 @@ describe('Kyoo access boundaries', () => {
       graphQuery: '',
     }
     expect(settings.safeParse(cfg).success).toBe(true)
+    const original = settings.parse(cfg)
+    const candidate = { id: 'new', name: 'Member', roles: ['officer', 'reviewer', 'lead'] }
+    const updated = contributorOnly(original, candidate)
+    expect(updated).toStrictEqual({
+      ...original,
+      members: [original.members[0], { id: 'new', name: 'Member', roles: ['contributor'] }],
+    })
+    expect(original.members).toHaveLength(1)
+    expect(() => contributorOnly(updated, candidate)).toThrow(/already/)
+    expect(() => contributorOnly(updated, original.members[0])).toThrow(/already/)
     expect(settings.safeParse({ ...cfg, members: [] }).success).toBe(false)
     expect(
       settings.safeParse({ ...cfg, sessions: [...cfg.sessions, ...cfg.sessions] }).success,

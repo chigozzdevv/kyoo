@@ -56,6 +56,7 @@ export const settings = z
     spaces: z.array(numeric).min(1).max(25),
     home: numeric,
     homeSpace: numeric.optional(),
+    responseSpace: numeric.optional(),
     project: key,
     issueType: numeric,
     closedTransition: z.string().trim().max(100),

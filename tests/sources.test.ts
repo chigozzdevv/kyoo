@@ -1,0 +1,122 @@
+import { strToU8, zipSync } from 'fflate'
+import { PDFDocument } from 'pdf-lib'
+import { describe, expect, it } from 'vitest'
+import { adfText, extract, storageText } from '../src/server/text'
+import { offerings } from '../src/server/timetable'
+import { expire, Transfer, temporary } from '../src/server/transfer'
+import { details, scheduleColumns } from '../src/shared/directory'
+import { CHUNK } from '../src/shared/source'
+import { database, sqliteQuery } from './db'
+
+const subject = details.parse({
+  name: 'Illustration',
+  code: 'ILL',
+  aliases: ['Illustration BA'],
+  department: 'Arts',
+  campus: 'A',
+  award: 'BA',
+  level: 'Undergraduate',
+  graduated: 'Yes',
+})
+const cfg = {
+  sessions: [
+    { name: '2024/25', terms: [{ name: 'First', start: '2024-10-01', end: '2025-03-21' }] },
+  ],
+}
+const headings = scheduleColumns.join(',')
+const row = 'ILL,ILL401,Life drawing,400,2024/25,First,Yes,,2025-02-10,ILL-401'
+const parse = (...rows: string[]) =>
+  offerings({ parts: [[headings, ...rows].join('\n')] }, subject, cfg)
+describe('Source provenance and schedule ingestion', () => {
+  it('handles text PDFs and rejects blank, inaccessible or unreadable content', async () => {
+    const doc = await PDFDocument.create()
+    doc.addPage().drawText('Course code: ILL401')
+    const contents = await extract('assessment.pdf', await doc.save())
+    expect(contents.parts).toEqual(['Course code: ILL401'])
+    for (const ext of ['gif', 'pdf', 'png', 'docx', 'xlsx'])
+      expect((await extract('a.' + ext, strToU8('ILL401'))).issue).toBeTruthy()
+    const blank = await PDFDocument.create()
+    blank.addPage()
+    expect((await extract('blank.pdf', await blank.save())).issue).toMatch(/readable/)
+  })
+  it('preserves citations and blank cells in real Confluence rows and skips metadata', () => {
+    const body =
+      '<table>' +
+      [headings, row]
+        .map(
+          (r) =>
+            '<tr>' +
+            r
+              .split(',')
+              .map((v) => '<td><p>' + v + '</p></td>')
+              .join('') +
+            '</tr>',
+        )
+        .join('') +
+      '</table>'
+    const cells = storageText(body)
+    const data = offerings({ parts: [cells] }, subject, cfg)
+    expect(data.rows[0]).toEqual({
+      ...parse(row).rows[0],
+      core: undefined,
+      date: '2025-02-10',
+      location: 'Row 2',
+    })
+    expect(storageText('<ac:parameter>Ignored</ac:parameter><p>C&amp;C</p>')).toBe('C&C')
+    expect(adfText({ type: 'paragraph', content: [{ type: 'text', text: 'Evidence' }] })).toBe(
+      'Evidence\n',
+    )
+    expect(() => storageText('<!DOCTYPE bad><a/>')).toThrow()
+  })
+  it('uses shared strings and cell coordinates and omits deleted document runs', async () => {
+    const sheet =
+      '<worksheet><sheetData><row><c t="s" r="A1"><v>0</v></c><c t="inlineStr" r="C1"><is><t>Course</t></is></c></row></sheetData></worksheet>'
+    const xlsx = zipSync({
+      'xl/sharedStrings.xml': strToU8('<sst><si><t>Code</t></si></sst>'),
+      'xl/worksheets/sheet1.xml': strToU8(sheet),
+    })
+    expect((await extract('schedule.xlsx', xlsx)).parts).toEqual(['Code\t\tCourse'])
+    const word = zipSync({
+      'word/document.xml': strToU8('<w:p><w:del><w:t>Old</w:t></w:del><w:t>Final</w:t></w:p>'),
+    })
+    expect((await extract('roster.docx', word)).parts).toEqual(['Final'])
+  })
+  it('identifies each row, excludes unrelated units and refuses ambiguous dates and duplicates', () => {
+    const valid = parse(row, row.replace('ILL,', 'Other,'))
+    expect(valid.rows).toHaveLength(1)
+    expect(valid.skipped).toBe(1)
+    expect(valid.rows[0]).toMatchObject({
+      name: 'Life drawing',
+      final: true,
+      date: '2025-02-10',
+      aliases: ['ILL-401'],
+    })
+    expect(() => parse(row, row.replace('ILL401', 'ILL 401'))).toThrow(/repeats/)
+    expect(() => parse(row.replace('2025-02-10', '2025-05-10'))).toThrow(/outside/)
+    expect(() => parse(row.replace('2025-02-10', '2025-02-30'))).toThrow(/YYYY/)
+    expect(() => parse(row.replace('Yes', ''))).toThrow(/Yes or No/)
+    expect(() => parse(row.replace('First', 'Winter'))).toThrow(/semester/)
+    expect(() => parse(row.replace('ILL,', 'Accounts,'))).toThrow(/No rows/)
+  })
+  it('reassembles bounded, expiring, account-specific upload parts without accepting gaps or overwrites', async () => {
+    const query = sqliteQuery(temporary)
+    const db = database()
+    const tx = new Transfer(query, db('person'))
+    const bytes = Buffer.alloc(CHUNK + 9, 35)
+    const b64 = bytes.subarray(0, CHUNK).toString('base64')
+    await tx.save('upload', 0, b64, 100)
+    await tx.save('upload', 0, b64, 100)
+    await expect(tx.save('upload', 0, 'QUJD', 100)).rejects.toThrow(/part/)
+    await expect(tx.join('upload', bytes.length, 101)).rejects.toThrow()
+    await tx.save('upload', 1, bytes.subarray(CHUNK).toString('base64'), 110)
+    await expect(
+      new Transfer(query, db('other')).join('upload', bytes.length, 111),
+    ).rejects.toThrow()
+    await expect(
+      new Transfer(query, db('person', 'two')).join('upload', bytes.length, 111),
+    ).rejects.toThrow()
+    expect((await tx.join('upload', bytes.length, 111)).equals(bytes)).toBe(true)
+    await expire(query, 'one', 3600200)
+    await expect(tx.join('upload', bytes.length, 111)).rejects.toThrow()
+  })
+})

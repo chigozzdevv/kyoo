@@ -24,6 +24,14 @@ export async function searchPeople(query: string) {
   const r = await jira<User[]>(route`/rest/api/3/user/search?query=${query}&maxResults=25`)
   return r.filter((x) => x.accountType === 'atlassian' && x.active).map(who)
 }
+export async function activePerson(id: string) {
+  const p = await jira<User>(route`/rest/api/3/user?accountId=${id}`)
+  ensure(
+    p.accountId === id && p.active && p.accountType === 'atlassian',
+    'Choose an active Atlassian account with access to this site.',
+  )
+  return who(p)
+}
 export async function getSpace(id: string) {
   const { key, name, id: actual } = await wiki<Space>(route`/wiki/api/v2/spaces/${id}`)
   permit(id === actual)
@@ -238,10 +246,12 @@ export async function checks(cfg: Settings, actor: string): Promise<Check[]> {
       },
     ],
     ['Restricted evidence page', async () => (await checkHome(cfg, actor)).title],
-    ...cfg.spaces.map((id): [string, () => Promise<string>] => [
-      'Confluence space',
-      async () => (await getSpace(id)).name,
-    ]),
+    ...[...new Set([...cfg.spaces, ...(cfg.responseSpace ? [cfg.responseSpace] : [])])].map(
+      (id): [string, () => Promise<string>] => [
+        'Confluence space',
+        async () => (await getSpace(id)).name,
+      ],
+    ),
   ]
   return mapLimit(tests, async ([label, run]) => {
     try {
@@ -255,4 +265,90 @@ export async function checks(cfg: Settings, actor: string): Promise<Check[]> {
       }
     }
   })
+}
+
+export function escapeXml(s: string) {
+  return s
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;')
+}
+// New pages stay blank until explicit restrictions have been confirmed. A retry only
+// adopts the confirmed second version written by this actor for this operation.
+export async function createProgrammePage(
+  store: Journal,
+  cfg: Settings,
+  reference: string,
+  code: string,
+  programme: string,
+) {
+  const home = await checkHome(cfg, store.actor)
+  const space = await getSpace(home.space)
+  const target = await newPrivatePage(
+    store,
+    space.id,
+    'register:' + reference + ':' + store.actor,
+    [],
+  )
+  const title =
+    'Programme register · ' + programme.replace(/[[\]{}#|]/g, ' ').slice(0, 140) + ' · ' + target.id
+  const marker = 'Kyoo programme register ' + reference.slice(0, 40)
+  const link =
+    '<ac:link><ri:page ri:space-key="' +
+    escapeXml(space.key) +
+    '" ri:content-title="' +
+    escapeXml(home.title) +
+    '" /><ac:plain-text-link-body><![CDATA[Restricted evidence collection]]></ac:plain-text-link-body></ac:link>'
+  const body =
+    '<p><strong>' +
+    escapeXml(code) +
+    '</strong> · ' +
+    escapeXml(programme) +
+    '</p><p>' +
+    link +
+    '</p>'
+  await privatePage(target.id, [store.actor], store.actor, true)
+  await once(store, {
+    key: 'register-page:' + target.id,
+    input: { title, body },
+    lookup: async () => {
+      const q = await wiki<
+        PageData & { version: { number: number; authorId: string; message: string } }
+      >(route`/wiki/api/v2/pages/${target.id}`)
+      if (q.version.number === 1 && q.authorId === store.actor) return
+      ensure(
+        q.version.number === 2 &&
+          q.version.authorId === store.actor &&
+          q.title === title &&
+          q.version.message === marker,
+        'This page changed. Inspect the programme page in Confluence and link it manually.',
+        'changed',
+      )
+      return q.id
+    },
+    create: async () => {
+      const q = await wiki<PageData>(
+        route`/wiki/api/v2/pages/${target.id}`,
+        json(
+          {
+            id: target.id,
+            status: 'current',
+            title,
+            body: { representation: 'storage', value: body },
+            version: { number: 2, message: marker },
+          },
+          'PUT',
+        ),
+      )
+      return q.id
+    },
+  })
+  const fresh = await page(target.id)
+  ensure(
+    fresh.version === 2 && fresh.title === title,
+    'The new page changed. Check its content before linking it.',
+  )
+  return fresh
 }

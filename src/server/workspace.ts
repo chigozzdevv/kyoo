@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  activePerson,
   checks,
   me,
   newPrivatePage,
@@ -9,8 +10,9 @@ import {
   searchPeople,
   spaces,
 } from '../integrations/setup'
-import { type Auth, key, numeric, settings } from '../shared/access'
+import { type Auth, account, key, numeric, settings } from '../shared/access'
 import { ensure } from '../shared/errors'
+import { contributorOnly } from './authority'
 import { administrator, empty, endpoint, mutation } from './context'
 
 export const workspace = {
@@ -62,6 +64,25 @@ export const workspace = {
   check: endpoint(settings, async (ctx, p) => {
     await administrator(ctx)
     return checks(p, ctx.actor)
+  }),
+  addContributor: endpoint(z.strictObject({ ...mutation, account }), async (ctx, p) => {
+    await administrator(ctx)
+    ensure(
+      ctx.config && ctx.config.version === p.version,
+      'Settings changed. Reopen university settings and retry.',
+      'changed',
+    )
+    const selected = await activePerson(p.account)
+    const next = contributorOnly(ctx.config.data, selected)
+    const saved = await ctx.store.append(
+      'settings',
+      'installation',
+      p.version,
+      'Granted contributor access only',
+      p.op,
+      next,
+    )
+    return { version: saved.version, member: next.members[next.members.length - 1] }
   }),
   configure: endpoint(z.strictObject({ ...mutation, settings }), async (ctx, p) => {
     await administrator(ctx)

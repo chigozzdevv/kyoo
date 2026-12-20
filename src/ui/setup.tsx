@@ -1,6 +1,12 @@
 import { ArrowUpRight, Check, Plus, ShieldCheck, TriangleAlert } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { type Role, roleLabels, type Settings, type Check as Status } from '../shared/access'
+import {
+  type Person,
+  type Role,
+  roleLabels,
+  type Settings,
+  type Check as Status,
+} from '../shared/access'
 import { Problem } from '../shared/errors'
 import {
   call,
@@ -61,6 +67,7 @@ function Configure({ data: initial }: { data: Output<'setup'> }) {
   const [query, search] = useState('')
   const [statuses, checked] = useState<Status[]>([])
   const [people, found] = useState<Output<'people'>>([])
+  const [selected, pick] = useState<Person>()
   const [filter, apply] = useState('')
   const { error, pending, run, warn } = useAction()
   function update(p: Partial<Settings>) {
@@ -109,6 +116,67 @@ function Configure({ data: initial }: { data: Output<'setup'> }) {
       notify('University settings saved.')
     })
   }
+  if (selected)
+    return (
+      <Screen>
+        <Back
+          disabled={pending}
+          onClick={() => {
+            pick(undefined)
+            warn('')
+          }}
+        >
+          University settings
+        </Back>
+        <Title>Grant contributor access</Title>
+        <Card title={selected.name} icon={<ShieldCheck />} sub={selected.id} />
+        <Note>
+          Contributor only. This person can respond to assigned requests. This grants no review,
+          planning, submission, administration or Confluence page permissions. Other settings stay
+          unchanged.
+        </Note>
+        <Feedback error={error} pending={pending} />
+        <Footer>
+          <Btn
+            disabled={pending}
+            onClick={() => {
+              pick(undefined)
+              warn('')
+            }}
+          >
+            Cancel
+          </Btn>
+          <Next
+            disabled={pending}
+            icon={Check}
+            onClick={() =>
+              void run(async () => {
+                const result = await call('addContributor', {
+                  account: selected.id,
+                  version: data.version,
+                  op: crypto.randomUUID(),
+                })
+                const previous = data.settings
+                setData({
+                  ...data,
+                  settings: previous
+                    ? { ...previous, members: [...previous.members, result.member] }
+                    : previous,
+                  version: result.version,
+                })
+                update({ members: [...cfg.members, result.member] })
+                found([])
+                search('')
+                pick(undefined)
+                notify(result.member.name + ' has contributor access only.')
+              })
+            }
+          >
+            Grant contributor access only
+          </Next>
+        </Footer>
+      </Screen>
+    )
   return (
     <Screen>
       {auth.site && <Back to="overview">Overview</Back>}
@@ -278,6 +346,17 @@ function Configure({ data: initial }: { data: Output<'setup'> }) {
           />
         </div>
         <Feedback error={types.error} />
+        <Select
+          label="Space for restricted department replies"
+          choices={data.spaces}
+          placeholder="Use storage space"
+          value={cfg.responseSpace ?? ''}
+          set={(id) => update({ responseSpace: id || undefined })}
+        />
+        <p className="qa-hint">
+          The contributor needs permission to create a page here. Replies are restricted to the
+          contributor and assigned review team.
+        </p>
         <Input
           label="Completion transition name, if required"
           value={cfg.closedTransition}
@@ -311,9 +390,10 @@ function Configure({ data: initial }: { data: Output<'setup'> }) {
       <div className="ky-stack">
         <Section>People and roles</Section>
         {cfg.members.map((m, i) => (
-          <div key={m.id}>
+          <fieldset key={m.id} className="ky-member">
+            <legend>{m.name}</legend>
             <div className="ky-space">
-              <Who actor={m} />
+              <Who actor={m} job={m.roles.map((r) => roleLabels[r]).join(' · ')} />
               <Btn
                 className="qa-lean"
                 onClick={() => update({ members: cfg.members.filter((n) => n.id !== m.id) })}
@@ -328,7 +408,7 @@ function Configure({ data: initial }: { data: Output<'setup'> }) {
                 </Tick>
               ))}
             </div>
-          </div>
+          </fieldset>
         ))}
         <div className="ky-inline">
           <Input
@@ -355,15 +435,23 @@ function Configure({ data: initial }: { data: Output<'setup'> }) {
             Search
           </Btn>
         </div>
+        {people.length > 0 && people.every((p) => cfg.members.some((m) => m.id === p.id)) && (
+          <Note>Everyone matching your search already has a role above.</Note>
+        )}
         {people
           .filter((p) => !cfg.members.some((m) => m.id === p.id))
           .map((p) => (
             <Card
               key={p.id}
               title={p.name}
-              sub="Add to university"
+              sub={data.settings ? 'Add as contributor' : 'Add to university'}
               icon={<Plus />}
               onClick={() => {
+                if (data.settings) {
+                  warn('')
+                  pick(p)
+                  return
+                }
                 update({ members: [...cfg.members, { ...p, roles: ['contributor'] }] })
                 found([])
                 search('')

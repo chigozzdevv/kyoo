@@ -16,6 +16,7 @@ import { academic, roleLabels } from '../shared/access'
 import { Context, call, external, history, Loading, useDesk, useLoad } from './client'
 import { campus, logo } from './illustration'
 import { Btn, HomeTitle, Note, Screen, Title, Who } from './parts'
+import { Programmes } from './programmes'
 import { Setup } from './setup'
 import './kyoo.css'
 import './extra.css'
@@ -156,6 +157,12 @@ function Workspace() {
         </Note>
         <Btn onClick={refresh}>Check access</Btn>
       </Screen>
+    )
+  if (path[0] === 'programmes' && academic(auth.roles))
+    return (
+      <Layout>
+        <Programmes />
+      </Layout>
     )
   return (
     <Layout>

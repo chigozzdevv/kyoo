@@ -3,7 +3,8 @@ import { sql } from '@forge/sql'
 import { Problem, permit } from '../shared/errors'
 import { ddl, digest, Journal, type Query } from './journal'
 
-const run: Query = async <T>(statement: string, values: (number | string)[]) => {
+import { expire, temporary } from './transfer'
+export const run: Query = async <T>(statement: string, values: (number | string)[]) => {
   const r = await sql
     .prepare<T>(statement)
     .bindParams(...values)
@@ -12,6 +13,11 @@ const run: Query = async <T>(statement: string, values: (number | string)[]) => 
 }
 export async function upgrade() {
   await sql.executeDDL(ddl)
+  await sql.executeDDL(temporary)
+}
+export async function garbage() {
+  const store = db('system')
+  await ready(() => expire(run, store.tenant))
 }
 export function db(actor: string) {
   const { installationAri } = getAppContext()

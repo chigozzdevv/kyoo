@@ -26,7 +26,13 @@ modules:
   sql:
     - key: kyoo-sql
       engine: mysql
+  scheduledTrigger:
+    - key: clear-uploads
+      function: cleanup
+      interval: hour
   function:
+    - key: cleanup
+      handler: bundle.garbage
     - key: resolver
       handler: bundle.handler
     - key: upgrade

@@ -9,6 +9,7 @@ import type { Journal, Revision } from './journal'
 
 export type Context = {
   actor: string
+  cloud: string
   store: Journal
   config?: Revision<Settings>
   roles: Role[]
@@ -32,7 +33,7 @@ export function endpoint<S extends z.ZodType, T>(
     context,
     payload,
   }: {
-    context: { accountId?: string }
+    context: { accountId?: string; cloudId?: string }
     payload: z.input<S>
   }): Promise<Result<T>> => {
     try {
@@ -59,7 +60,17 @@ export function endpoint<S extends z.ZodType, T>(
         (status ??= connected
           ? permissions().then((p) => p.includes('ADMINISTER'))
           : Promise.resolve(false))
-      const data = await handle({ actor, store, config, roles, connected, admin }, input.data)
+      const cloud =
+        context.cloudId ||
+        getAppContext()
+          .installation?.contexts.map((a) => a.toString())
+          .find((s) => s.startsWith('ari:cloud:confluence:'))
+          ?.split(':')[3] ||
+        ''
+      const data = await handle(
+        { actor, cloud, store, config, roles, connected, admin },
+        input.data,
+      )
       return { ok: true, data }
     } catch (e) {
       if (e instanceof Problem) return { ok: false, code: e.code, message: e.message }

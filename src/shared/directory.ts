@@ -1,0 +1,63 @@
+import { z } from 'zod'
+import { account, line, numeric } from './access'
+import type { AccountProof, Proof } from './source'
+export const details = z.strictObject({
+  code: line.max(60),
+  name: line,
+  aliases: z.array(line).max(30),
+  campus: line,
+  department: line,
+  award: line,
+  level: z.enum(['Undergraduate', 'Master’s', 'Doctoral', 'Other']),
+  head: account.optional(),
+  exams: account.optional(),
+  owner: account.optional(),
+  graduated: z.enum(['Yes', 'No', 'Unknown']),
+  anchor: numeric.optional(),
+  asset: numeric.optional(),
+})
+export type Programme = z.infer<typeof details>
+export type Offering = {
+  code: string
+  name: string
+  level: string
+  session: string
+  semester: string
+  date?: string
+  core?: boolean
+  final: boolean
+  aliases: string[]
+  location: string
+}
+export type Timetable = {
+  proof: Proof
+  rows: Offering[]
+  approval: AccountProof
+  sourceTitle: string
+}
+export type DirectoryRow = Programme & { timetables: Timetable[]; register?: Proof }
+export type Subject = { id: string; version: number; data: Programme }
+export const normalized = (v: string) =>
+  v
+    .normalize('NFKC')
+    .toLocaleLowerCase('en')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+export const lookup = (v: string) => normalized(v).replaceAll(' ', '')
+export const periodLabel = (row: Pick<Offering, 'semester' | 'session'>) =>
+  row.session + ' · ' + row.semester
+export const offeringKey = (o: Pick<Offering, 'code' | 'semester' | 'session'>) =>
+  [lookup(o.code), lookup(o.session), lookup(o.semester)].join('.')
+export const scheduleColumns = [
+  'Programme',
+  'Course code',
+  'Course title',
+  'Level',
+  'Session',
+  'Semester',
+  'Final year',
+  'Core',
+  'Exam date',
+  'Aliases',
+]
+export const cleanProgramme = (v: DirectoryRow): Programme => details.strip().parse(v)

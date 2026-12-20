@@ -12,7 +12,7 @@ import {
   readSource,
   writeFile,
 } from '../integrations/sources'
-import { numeric } from '../shared/access'
+import { academic, numeric } from '../shared/access'
 import { ensure } from '../shared/errors'
 import { CHUNK, MAX_BYTES, ref } from '../shared/source'
 import { type Active, active, type Context, empty, endpoint } from './context'
@@ -25,14 +25,20 @@ const data = z
   .min(4)
   .max(4 * Math.ceil(CHUNK / 3))
   .regex(/^[a-zA-Z0-9+/]*={0,2}$/)
-const upload = z.strictObject({
+export const upload = z.strictObject({
   op: z.uuid(),
   name: z.string().trim().min(3).max(146),
   size: z.number().int().min(1).max(MAX_BYTES),
   sha: z.string().regex(/^[a-f0-9]{64}$/),
   data: data.optional(),
 })
-export const readActor = (ctx: Context) => active(ctx, 'lead', 'reviewer', 'officer', 'contributor')
+export const readActor = (ctx: Context) => {
+  const c = active(ctx, 'lead', 'reviewer', 'officer', 'contributor')
+  if (!academic(c.roles) && c.cfg.responseSpace && !c.cfg.spaces.includes(c.cfg.responseSpace)) {
+    return { ...c, cfg: { ...c.cfg, spaces: [...c.cfg.spaces, c.cfg.responseSpace] } }
+  }
+  return c
+}
 export async function readUpload(ctx: Active, p: z.infer<typeof upload>) {
   const bytes = p.data
     ? Buffer.from(p.data, 'base64')

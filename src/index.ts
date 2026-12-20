@@ -1,14 +1,20 @@
 import Resolver from '@forge/resolver'
 import { programmes } from './server/directory'
 import { investigations } from './server/investigation'
+import { replies } from './server/replies'
+import { requestMethods } from './server/requests'
 import { reviewMethods } from './server/reviews'
 import { sourceMethods } from './server/sources'
+import { taskMethods } from './server/tasks'
 import { workspace } from './server/workspace'
 
 export { garbage, upgrade } from './server/database'
 
 const methods = {
   ...workspace,
+  ...requestMethods,
+  ...replies,
+  ...taskMethods,
   ...investigations,
   ...reviewMethods,
   ...sourceMethods,

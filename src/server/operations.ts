@@ -4,7 +4,7 @@ import { digest, type Journal } from './journal'
 
 type Attempt<T> = {
   fingerprint: string
-  phase: 'started' | 'unknown' | 'rejected' | 'confirmed'
+  phase: 'started' | 'unknown' | 'rejected' | 'cancelled' | 'confirmed'
   value?: T
 }
 export type Plan<T> = {
@@ -24,6 +24,11 @@ export async function once<T>(store: Journal, plan: Plan<T>): Promise<T> {
     ensure(
       saved.data.fingerprint === fingerprint,
       'This operation already exists with different details. Check it before making changes.',
+      'changed',
+    )
+    ensure(
+      saved.data.phase !== 'cancelled',
+      'This action has been cancelled. Refresh the request.',
       'changed',
     )
     if (saved.data.phase === 'confirmed') return saved.data.value as T
@@ -64,4 +69,19 @@ export async function once<T>(store: Journal, plan: Plan<T>): Promise<T> {
     value,
   })
   return value
+}
+
+export async function abandon(store: Journal, key: string) {
+  const id = digest([store.tenant, key])
+  const task = await store.get<Attempt<unknown>>('operation', id)
+  if (task?.data.phase === 'cancelled') return
+  ensure(
+    !task || task.data.phase === 'rejected',
+    'Jira may already have created this request. Check Jira before withdrawing it.',
+    'unknown',
+  )
+  await store.append('operation', id, task?.version || 0, 'Cancelled', id, {
+    fingerprint: task?.data.fingerprint || '',
+    phase: 'cancelled',
+  })
 }

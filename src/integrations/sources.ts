@@ -310,6 +310,7 @@ export async function writeFile(
   original: string,
   bytes: Buffer,
   op: string,
+  prior?: Proof,
 ) {
   const type = validateFile(original, bytes)
   const title = original.normalize('NFKC').replace(/[^\p{L}\p{N}_. ()-]/gu, '_')
@@ -318,24 +319,46 @@ export async function writeFile(
   const fingerprint = hash(bytes)
   const named = (token: string) =>
     title.slice(0, title.lastIndexOf('.')) + ' · ' + token.slice(5, 17) + '.' + extension(title)
+  const replace =
+    prior && prior.page === destination && prior.kind === 'file'
+      ? await current(c, prior)
+      : undefined
+  const previous =
+    replace && prior && extension(replace.title) === extension(title) && replace.author === c.actor
+      ? prior
+      : undefined
   const check = () => privatePage(p.id, allowed, c.actor, true)
   await check()
   const id = await once<string>(c.store, {
     key: 'file:' + destination + ':' + op,
-    input: { fingerprint, title, destination },
-    lookup: async (token) =>
-      (await attachments(c, p.id, undefined, named(token))).results.find(
+    input: { fingerprint, title, destination, previous: previous && revKey(previous) },
+    lookup: async (token) => {
+      if (previous) {
+        const now = await current(c, previous)
+        if (sameRevision(previous, now.ref)) return
+        ensure(
+          now.ref.version === previous.version + 1 &&
+            now.author === c.actor &&
+            (await rawSource(c, now.ref)).proof.sha === fingerprint,
+          'This document changed in Confluence. Refresh before choosing a replacement.',
+          'changed',
+        )
+        return now.ref.id
+      }
+      return (await attachments(c, p.id, undefined, named(token))).results.find(
         (a) => a.title === named(token),
-      )?.ref.id,
+      )?.ref.id
+    },
     create: async (token) => {
       await check()
+      if (previous) await verifyCurrent(c, [previous])
       const boundary = '----Kyoo' + randomUUID().replaceAll('-', '')
       const body = Buffer.concat([
         Buffer.from(
           '--' +
             boundary +
             '\r\nContent-Disposition: form-data; name="file"; filename="' +
-            named(token) +
+            (previous && replace ? replace.title.replace(/["\r\n]/g, '_') : named(token)) +
             '"\r\nContent-Type: ' +
             type +
             '\r\n\r\n',
@@ -349,8 +372,10 @@ export async function writeFile(
             '--\r\n',
         ),
       ])
-      const result = await wiki<{ results: { id: string }[] }>(
-        route`/wiki/rest/api/content/${p.id}/child/attachment`,
+      const result = await wiki<{ id?: string; results?: { id: string }[] }>(
+        previous
+          ? route`/wiki/rest/api/content/${p.id}/child/attachment/${previous.id}/data`
+          : route`/wiki/rest/api/content/${p.id}/child/attachment`,
         {
           method: 'POST',
           headers: {
@@ -360,13 +385,19 @@ export async function writeFile(
           body: Uint8Array.from(body).buffer,
         },
       )
-      const id = result.results?.[0]?.id
+      const id = result.results?.[0]?.id || result.id
       if (!id) throw new Problem('Confirm the upload in Confluence before retrying.', 'unknown')
       return id
     },
   })
   await check()
   const info = await current(c, { kind: 'file', space: p.space, page: p.id, id, version: 1 })
+  if (previous)
+    ensure(
+      info.ref.id === previous.id && info.ref.version === previous.version + 1,
+      'Check the newer attachment version in Confluence before continuing.',
+      'changed',
+    )
   const saved = await rawSource(c, info.ref)
   ensure(
     saved.proof.sha === fingerprint,

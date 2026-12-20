@@ -1,6 +1,6 @@
 import { view } from '@forge/bridge'
 import { BookOpen, Files, Inbox, Landmark, LayoutGrid, ListChecks, Menu, X } from 'lucide-react'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { Component, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { academic, roleLabels } from '../shared/access'
 import { Context, call, external, history, Loading, useDesk, useLoad } from './client'
@@ -8,17 +8,34 @@ import { Library } from './dashboard'
 import { Checklist } from './evidence'
 import { fitFrame } from './frame'
 import { campus, logo } from './illustration'
-import { PanelFiles } from './panel'
 import { Btn, HomeTitle, Note, Screen, Title, Who } from './parts'
 import { New } from './planning'
-import { Programmes } from './programmes'
 import { Requests, useTasks, WorkspaceHome } from './requests'
-import { Setup } from './setup'
 import { Standards } from './standards'
-import { Submissions } from './submissions'
 import './kyoo.css'
 import './extra.css'
 
+const Submissions = lazy(() => import('./submissions').then((m) => ({ default: m.Submissions })))
+const Setup = lazy(() => import('./setup').then((m) => ({ default: m.Setup })))
+const Programmes = lazy(() => import('./programmes').then((m) => ({ default: m.Programmes })))
+const PanelFiles = lazy(() => import('./panel').then((m) => ({ default: m.PanelFiles })))
+
+class PageBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <Screen>
+        <Title>Page unavailable</Title>
+        <Note>Reload Kyoo and check the latest saved version before retrying an action.</Note>
+        <Btn onClick={() => window.location.reload()}>Reload Kyoo</Btn>
+      </Screen>
+    )
+  }
+}
 const links = [
   ['overview', 'Overview', LayoutGrid],
   ['programmes', 'Programmes', Landmark],
@@ -121,7 +138,11 @@ function Layout({ children, count = 0 }: { children: ReactNode; count?: number }
           </div>
         </div>
       </aside>
-      <div className="qa-work">{children}</div>
+      <div className="qa-work">
+        <PageBoundary key={current}>
+          <Suspense fallback={<span role="status">Opening workspace…</span>}>{children}</Suspense>
+        </PageBoundary>
+      </div>
     </div>
   )
 }
@@ -300,9 +321,24 @@ function App() {
   }, [])
   // biome-ignore lint/correctness/useExhaustiveDependencies: each route change resets keyboard focus
   useEffect(() => {
-    document.querySelector('h1')?.setAttribute('tabindex', '-1')
-    document.querySelector('h1')?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
+    const before = document.activeElement
+    const focusTitle = () => {
+      const heading = document.querySelector('h1')
+      if (!heading) return false
+      // A page may finish fetching after the user moves to another control.
+      if (document.activeElement === before || document.activeElement === document.body) {
+        heading.setAttribute('tabindex', '-1')
+        heading.focus({ preventScroll: true })
+      }
+      return true
+    }
+    if (focusTitle()) return
+    const observer = new MutationObserver(() => {
+      if (focusTitle()) observer.disconnect()
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    return () => observer.disconnect()
   }, [path])
   useEffect(() => {
     if (notice) {

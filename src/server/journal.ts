@@ -95,6 +95,36 @@ export class Journal {
       )
     return values
   }
+  // Load only the immutable rows referenced by this version of a report.
+  // Bound each response by the stored compressed lengths of its entries.
+  async revisions<T>(kind: string, items: { id: string; version: number; bytes: number }[]) {
+    const found = new Map<string, Revision<T>>()
+    for (let start = 0; start < items.length; ) {
+      const batch: typeof items = []
+      let budget = 0
+      while (start < items.length && batch.length < 80) {
+        const item = items[start]
+        ensure(item.bytes > 0 && item.version > 0, 'The report references an invalid entry.')
+        if (batch.length && budget + item.bytes > 2000000) break
+        budget += item.bytes
+        batch.push(item)
+        start++
+      }
+      const rows = await this.query<Row>(
+        'SELECT * FROM kyoo_history WHERE tenant=? AND kind=? AND (' +
+          batch.map(() => '(resource_id=? AND revision=?)').join(' OR ') +
+          ')',
+        [this.tenant, kind, ...batch.flatMap((v) => [v.id, v.version])],
+      )
+      for (const row of rows) found.set(row.resource_id, parse<T>(row))
+      for (const item of batch)
+        ensure(
+          found.get(item.id)?.version === item.version,
+          'An answer revision is missing. Restore the source version before continuing.',
+        )
+    }
+    return found
+  }
   async history(kind: string, id: string, before = 2147483647): Promise<Stamp[]> {
     return (
       await this.query<Row>(

@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react'
 import { academic } from '../shared/access'
-import { ensure } from '../shared/errors'
+import { ensure, Problem } from '../shared/errors'
 import { isPageCandidate, pageIdentity } from '../shared/page'
 import { checkSelection, isReceiptFile, receiptFormats } from '../shared/selection'
 import {
@@ -113,7 +113,7 @@ export async function sendFile(
         })
       }
     }
-    progress?.('Verifying the saved copy in Confluence…')
+    progress?.('Saving ' + f.name + '…')
     return await write({
       name: f.name,
       op,
@@ -151,6 +151,7 @@ export function Upload({
   const [progress, update] = useState('')
   const { run, pending, error } = useAction()
   const [failures, report] = useState<string[]>([])
+  const [retry, retain] = useState<File[]>([])
   const [dragging, drag] = useState(false)
   const filter =
     accept ??
@@ -162,11 +163,13 @@ export function Upload({
     onBusy?.(true)
     await run(async () => {
       report([])
+      retain([])
       update('')
       checkSelection(files, multiple, filter)
       let completed = 0,
         next = 0
       const errors: string[] = []
+      const interrupted: File[] = []
       async function worker() {
         while (next < files.length) {
           const i = next++
@@ -177,12 +180,15 @@ export function Upload({
             onSelect(record)
           } catch (e) {
             errors.push(file.name + ' — ' + message(e))
+            if (e instanceof Problem && (e.code === 'retry' || e.code === 'unknown'))
+              interrupted.push(file)
           }
           completed++
         }
       }
       await Promise.all(Array.from({ length: Math.min(files.length, 3) }, worker))
       report(errors)
+      retain(interrupted)
       update(
         errors.length === completed
           ? ''
@@ -231,7 +237,13 @@ export function Upload({
         )}
         {!pending && alternative}
       </div>
-      <Feedback error={error || failures.join('\n')} />
+      <Feedback error={error || failures.join('\n')}>
+        {!pending && retry.length > 0 && (
+          <Btn className="qa-lean" onClick={() => void send(retry)}>
+            {retry.length === 1 ? 'Retry upload' : 'Retry ' + retry.length + ' uploads'}
+          </Btn>
+        )}
+      </Feedback>
     </div>
   )
 }

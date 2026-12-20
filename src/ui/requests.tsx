@@ -629,7 +629,7 @@ function Reply({ data: d, reload }: Props) {
                     title={label}
                     sub={[
                       i.need.period && period(d) === t.cycle ? termTitle(i.need.period) : '',
-                      feedback || instruction(i),
+                      i.draft ? '' : feedback || instruction(i),
                     ]
                       .filter(Boolean)
                       .join(' · ')}
@@ -863,14 +863,14 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
   const checks = d.rule?.checks || []
   const manual =
     current?.result === 'question' || checks.length > 0 || i.need.kind === 'baseline' || !!t.purpose
-  const selected = current && view && revKey(view) === revKey(current.proof)
-  const other = current && view && !selected
+  const submission = current?.proof ?? latest?.proof
+  const other = !!view && (!submission || revKey(view) !== revKey(submission))
   const blocked =
     !current ||
     current.stale ||
     current.result === 'wrong' ||
     current.result === 'unreadable' ||
-    !!other
+    other
   const release = useProtect(!!(request.trim() || reason.trim() || chosen.length || pending))
   const panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -889,6 +889,7 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
     void run(async () => {
       const reject = action === 'return'
       ensure(latest, 'Refresh this request to check the latest response.')
+      ensure(!other, 'Open the submitted file before deciding.')
       if (reject) ensure(request.trim().length >= 4, 'Tell the contributor what needs to change.')
       else {
         ensure(!blocked, 'Open the current response before accepting it.')
@@ -1017,7 +1018,7 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
         <div className="qa-footer qa-footline ky-decision">
           {mode === 'review' ? (
             <>
-              <Btn disabled={pending} onClick={() => change('return')}>
+              <Btn disabled={pending || other} onClick={() => change('return')}>
                 Return for changes
               </Btn>
               <Next
@@ -1034,7 +1035,7 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
                 Cancel
               </Btn>
               {mode === 'return' ? (
-                <Next icon={Undo2} disabled={pending} onClick={() => save('return')}>
+                <Next icon={Undo2} disabled={pending || other} onClick={() => save('return')}>
                   Send feedback
                 </Next>
               ) : (

@@ -264,6 +264,8 @@ export async function rawSource(c: Active, r: Ref, history = false): Promise<Raw
             { redirect: 'follow' },
           ),
       'Confluence',
+      true,
+      'download',
     )
     bytesData = Buffer.from(await raw.arrayBuffer())
     ensure(
@@ -372,9 +374,11 @@ export async function writeFile(
         (a) => a.title === named(token),
       )?.ref.id
     },
-    create: async (token) => {
+    preflight: async () => {
       await check()
       if (previous) await verifyCurrent(c, [previous])
+    },
+    create: async (token) => {
       const boundary = '----Kyoo' + randomUUID().replaceAll('-', '')
       const body = Buffer.concat([
         Buffer.from(

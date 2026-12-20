@@ -11,6 +11,8 @@ export type Plan<T> = {
   key: string
   input: unknown
   lookup: (token: string) => Promise<T | undefined>
+  // Only reads may run here. A failed preflight cannot have sent a write.
+  preflight?: () => Promise<void>
   create: (token: string) => Promise<T>
 }
 // A missing search result after a timeout is not proof that an external write failed.
@@ -53,10 +55,14 @@ export async function once<T>(store: Journal, plan: Plan<T>): Promise<T> {
     phase: 'started',
   })
   let value: T
+  let dispatched = false
   try {
+    await plan.preflight?.()
+    dispatched = true
     value = await plan.create(token)
   } catch (e) {
-    const rejected = e instanceof Problem && ['invalid', 'access', 'changed'].includes(e.code)
+    const rejected =
+      !dispatched || (e instanceof Problem && ['invalid', 'access', 'changed'].includes(e.code))
     await store.append('operation', id, saved.version, 'Check external result', op, {
       fingerprint,
       phase: rejected ? 'rejected' : 'unknown',

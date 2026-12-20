@@ -1,6 +1,12 @@
 import api, { type APIResponse, type RequestInit, type Route } from '@forge/api'
 import { Problem } from '../shared/errors'
-export async function response(send: () => Promise<APIResponse>, service: string, read = true) {
+import { readDelay, wikiStep } from './recovery'
+export async function response(
+  send: () => Promise<APIResponse>,
+  service: string,
+  read = true,
+  step = 'request',
+) {
   for (let n = 0; n < 3; n++) {
     let r: APIResponse
     try {
@@ -27,14 +33,17 @@ export async function response(send: () => Promise<APIResponse>, service: string
     if (r.status === 409)
       throw new Problem(`${service} changed. Refresh and review this item again.`, 'changed')
     if (r.status === 429 || r.status >= 500) {
-      const wait = Math.max(Number(r.headers.get('Retry-After') || 0) * 1000, 300 * 2 ** n)
-      if (read && n < 2 && wait <= 1600) {
+      const wait = readDelay(r.headers.get('Retry-After'), n)
+      console.warn('Upstream unavailable', service, step, read ? 'read' : 'write', r.status, n + 1)
+      if (read && n < 2 && wait <= 3000) {
         await new Promise((resolve) => setTimeout(resolve, wait))
         continue
       }
       throw new Problem(
         read
-          ? `${service} is busy. Please retry shortly.`
+          ? wait > 3000 && Number.isFinite(wait)
+            ? `${service} is busy. Retry in ${Math.ceil(wait / 1000)} seconds.`
+            : `${service} is busy. Please retry shortly.`
           : `Check ${service} before retrying. The write could not be confirmed.`,
         read ? 'retry' : 'unknown',
       )
@@ -58,6 +67,7 @@ export async function wiki<T>(path: Route, init?: RequestInit) {
     () => api.asUser().requestConfluence(path, init),
     'Confluence',
     !init?.method || init.method === 'GET',
+    wikiStep(path.value),
   )
   return r.status === 204 ? (undefined as T) : ((await r.json()) as T)
 }

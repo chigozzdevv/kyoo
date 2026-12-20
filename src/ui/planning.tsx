@@ -97,47 +97,66 @@ export function RuleSheet({
       </div>
       <Title sub={doc?.name}>{rule.title}</Title>
       <section className="qa-rulesheet qa-col">
-        <span className="qa-micro">
-          {[doc?.edition, rule.location && 'Page ' + rule.location, rule.clause]
-            .filter(Boolean)
-            .join(' · ')}
-        </span>
+        <div className="ky-space">
+          <span className="qa-micro">
+            {[doc?.edition, rule.location && 'Page ' + rule.location, rule.clause]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+          {(url || doc?.proof) && (
+            <Btn
+              className="qa-lean"
+              onClick={() =>
+                url
+                  ? void external(
+                      rule.location ? url.split('#')[0] + '#page=' + rule.location : url,
+                    )
+                  : show(!inspect)
+              }
+            >
+              {url ? (
+                <>
+                  Open source <ArrowUpRight />
+                </>
+              ) : inspect ? (
+                'Close source'
+              ) : (
+                'View source'
+              )}
+            </Btn>
+          )}
+        </div>
         {rule.internal && <Badge>University addition</Badge>}
         <p>{rule.definition}</p>
         {rule.quote && <q className="qa-hint">{rule.quote}</q>}
-        {(url || doc?.proof) && (
-          <Btn
-            className="qa-lean"
-            onClick={() =>
-              url
-                ? void external(rule.location ? url.split('#')[0] + '#page=' + rule.location : url)
-                : show(!inspect)
-            }
-          >
-            Open source <ArrowUpRight />
-          </Btn>
-        )}
       </section>
       {inspect && doc?.proof && (
         <Inspect source={doc.proof} initialPart={rule.location} history close={() => show(false)} />
       )}
       <section className="qa-col">
-        <h3>How this applies</h3>
-        <span className="qa-hint">{rule.applies}</span>
+        <h3>Evidence needed</h3>
         <span className="qa-hint">{rule.proof}</span>
-        {rule.mapping && <span className="qa-micro">{rule.mapping}</span>}
-        {rule.exception && <span className="qa-hint">{rule.exception}</span>}
-        {rule.checks.length > 0 && (
-          <ul>
-            {rule.checks.map((q) => (
-              <li key={q}>{q}</li>
-            ))}
-          </ul>
-        )}
       </section>
-      {rule.id === 'exam' && ed.code === 'NUC' && (
-        <Note>The sample of core courses in checklist item 3 is a separate requirement.</Note>
-      )}
+      <details className="ky-detail">
+        <summary>How this applies</summary>
+        <div className="qa-col">
+          <span className="qa-hint">{rule.applies}</span>
+          {rule.mapping && rule.mapping !== rule.clause && (
+            <span className="qa-micro">{rule.mapping}</span>
+          )}
+          {rule.exception && <span className="qa-hint">{rule.exception}</span>}
+          {rule.checks.length > 0 && (
+            <ul className="ky-criteria">
+              {rule.checks.map((q) => (
+                <li key={q}>{q}</li>
+              ))}
+            </ul>
+          )}
+          {rule.id === 'exam' && ed.code === 'NUC' && (
+            <Note>Checklist item 3 covers a separate sample of core courses.</Note>
+          )}
+        </div>
+      </details>
       <Footer>
         <span className="qa-micro">{ed.issuer}</span>
         <Btn onClick={done}>Done</Btn>
@@ -304,26 +323,37 @@ export function Excluded({
   if (!left.length) return null
   if (!set || !change)
     return (
-      <section className="qa-excluded qa-col">
-        <h3>Outside this review</h3>
-        <span className="qa-exlist">{left.map((r) => r.title).join(' · ')}</span>
-        <span className="qa-hint">{reason}</span>
-      </section>
+      <details className="ky-detail">
+        <summary>{unit(left.length, 'requirement')} outside this review</summary>
+        <div className="qa-col">
+          <span className="qa-hint">{reason}</span>
+          <ul className="ky-criteria">
+            {left.map((r) => (
+              <li key={r.id}>{r.title}</li>
+            ))}
+          </ul>
+        </div>
+      </details>
     )
   return (
     <section className="qa-block qa-excluded">
-      <div className="qa-col">
-        <h3>Partial review · {unit(left.length, 'requirement')} excluded</h3>
-        <span className="qa-exlist">{left.map((r) => r.title).join(' · ')}</span>
-      </div>
+      <details className="ky-detail">
+        <summary>Partial review · {unit(left.length, 'requirement')} excluded</summary>
+        <ul className="ky-criteria">
+          {left.map((r) => (
+            <li key={r.id}>{r.title}</li>
+          ))}
+        </ul>
+      </details>
       {chosen.length ? (
         <Field label="Why are these items outside the review?">
           <textarea
+            rows={2}
             value={reason}
             onChange={(e) => change(e.target.value)}
             required
             maxLength={3000}
-            placeholder="The internal panel will see your reason."
+            placeholder="For example, an internal review of exam papers."
           />
         </Field>
       ) : (

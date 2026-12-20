@@ -407,8 +407,11 @@ function EditClause({
   const [issue, warn] = useState('')
   const specialScope = r.method === 'calendar' || r.method === 'exam'
   const conflict = subject === 'Programme' ? verifyCourseScope(r) : undefined
+  const [scopeOpen, expandScope] = useState(Boolean(conflict))
   const adjust = (patch: Partial<Rule>) => {
-    set({ ...r, ...patch })
+    const next = { ...r, ...patch }
+    if (!conflict && subject === 'Programme' && verifyCourseScope(next)) expandScope(true)
+    set(next)
     confirm(false)
     warn('')
   }
@@ -455,7 +458,11 @@ function EditClause({
         )}
         {conflict && <Note>{conflict}</Note>}
         {(subject === 'Programme' || r.course || !!r.disciplines?.length) && (
-          <details className="ky-detail" open={!!conflict || undefined}>
+          <details
+            className="ky-detail"
+            open={scopeOpen}
+            onToggle={(e) => expandScope(e.currentTarget.open)}
+          >
             <summary>
               Discipline and course scope{r.course ? ' · ' + courseLabels[r.course] : ''}
             </summary>

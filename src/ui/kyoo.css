@@ -899,8 +899,7 @@ button:disabled {
   max-width: 550px;
 }
 #qa-desk .qa-rulesheet {
-  padding: 8px 0 8px 18px;
-  border-left: 3px solid var(--qa-accent);
+  padding: 0;
 }
 #qa-desk .qa-rulesheet blockquote {
   font-family: Charter, Georgia, serif;
@@ -3564,7 +3563,6 @@ button:disabled {
   gap: 23px;
 }
 #qa-desk .qa-sourcepage .qa-rulesheet {
-  padding: 19px 21px;
   gap: 8px;
 }
 #qa-desk .qa-sourcepage .qa-rulesheet p {

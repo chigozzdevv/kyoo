@@ -55,3 +55,14 @@
 
 #qa-desk .ky-batch-confirm{flex:1 0 100%;min-width:0;border:0;padding:6px 0 16px;margin:0}
 #qa-desk .ky-batch-confirm textarea{min-height:70px}
+
+
+#qa-desk .ky-plain{padding:0;margin:0;min-width:0;border:0}
+#qa-desk .ky-paper{position:relative;line-height:normal}
+#qa-desk .ky-paper canvas:not([hidden]){display:block;width:100%;height:auto}
+#qa-desk .ky-paper>.qa-micro{display:block;padding:24px}
+#qa-desk .ky-pdf-compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px}
+#qa-desk .ky-pdf-compare .fx-paper{margin-inline:auto}
+#qa-desk .ky-pdf-compare>div{min-width:0}
+#qa-desk .ky-stack details>summary{cursor:pointer}
+#qa-desk .ky-stack .qa-even{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,137px),1fr));gap:12px}

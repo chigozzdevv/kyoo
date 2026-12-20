@@ -58,7 +58,12 @@ const route = (t: Ticket) => requestPath(t.review, t.id)
 const link = (t: Ticket) => ({ id: t.review, work: t.id })
 const write = (t: Ticket) => ({ ...link(t), version: t.version, op: uuid() })
 const closed = (t: Ticket) => ['closed', 'withdrawn'].includes(t.phase)
-const toReview = (t: Ticket) => rulePath(t.review, t.check)
+const toReview = (t: Ticket) =>
+  t.purpose
+    ? 'submissions/' +
+      t.review +
+      (t.purpose === 'finding' ? '/follow-up/' + t.target : '/submission')
+    : rulePath(t.review, t.check)
 const openItems = (t: Ticket) => t.total - t.pending - t.accepted
 const due = (t: Ticket) => 'Due ' + date(t.due)
 const detail = (t: Ticket) => [t.requestKey, t.assigned].filter(Boolean).join(' · ')
@@ -520,7 +525,13 @@ function Task(props: Props) {
         ) : respond ? (
           <Next to={route(t) + '/reply'}>Provide files</Next>
         ) : d.staff ? (
-          <Btn to={toReview(t)}>View checklist</Btn>
+          <Btn to={toReview(t)}>
+            {t.purpose === 'finding'
+              ? 'View finding'
+              : t.purpose
+                ? 'View submission'
+                : 'View checklist'}
+          </Btn>
         ) : (
           <Btn to="requests">All requests</Btn>
         )}
@@ -852,7 +863,7 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
         <Back to={route(t) + '/summary'}>
           {t.requestKey ? 'Jira · ' + t.requestKey : 'Request'}
         </Back>
-        {d.staff && !returning && (
+        {d.staff && !returning && !t.purpose && (
           <Btn className="qa-subtle" to={toReview(t) + '/source'}>
             <BookOpen /> Source
           </Btn>
@@ -927,8 +938,11 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
               </Btn>
             )}
             {d.staff && (
-              <Btn className="qa-lean" to={toReview(t) + '/item/' + i.need.id}>
-                View finding
+              <Btn
+                className="qa-lean"
+                to={t.purpose ? toReview(t) : toReview(t) + '/item/' + i.need.id}
+              >
+                {t.purpose === 'support' ? 'View submission' : 'View finding'}
               </Btn>
             )}
           </div>

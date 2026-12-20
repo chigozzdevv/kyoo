@@ -11,7 +11,7 @@ import {
 import { useState } from 'react'
 import { questions } from '../forms/schema'
 import { templateFor } from '../forms/templates'
-import { reviewPath } from '../shared/review'
+import { requestPath, reviewPath } from '../shared/review'
 import { type PacketInfo, signPath, submissionPath } from '../shared/submission'
 import { FileRows, officerName } from './approval'
 import { call, Feedback, useAction, useDesk } from './client'
@@ -146,9 +146,11 @@ export function FilingSummary({ p, reload }: Flow) {
   const nuc = t?.official?.type === 'pdf'
   const gap = q && t ? formRoute(p, t, q.id) : undefined
   const blocked = !!p.blocked.length
+  const active = p.requests.find((w) => !['withdrawn', 'closed'].includes(w.phase))
   const canRefresh = author && p.review.eligible && blocked
   const guide = p.guide
   const action = () => {
+    if (active) return <Next to={requestPath(p.id, active.id)}>View request</Next>
     if (blocked)
       return canRefresh ? (
         <Next

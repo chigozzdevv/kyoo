@@ -4,7 +4,7 @@ import { call, Loading, useDesk, useLoad } from './client'
 import { DocumentList, Filed, FilingSummary } from './filingSummary'
 import { HandoffView, RecordReceipt } from './handoff'
 import { Instructions } from './instructions'
-import { Materials, PacketLog, Supporting } from './materials'
+import { Materials, PacketLog, RequestRecord, Supporting } from './materials'
 import { type Flow, FlowPage } from './packet'
 import { Btn } from './parts'
 import { Reader } from './reader'
@@ -20,6 +20,8 @@ function Detail({ p, reload }: Flow) {
     switch (page) {
       case 'history':
         return <PacketLog p={p} />
+      case 'ask':
+        return <RequestRecord p={p} />
       case 'sources':
         return <Materials {...props} />
       case 'template':

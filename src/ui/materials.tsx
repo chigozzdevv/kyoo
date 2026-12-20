@@ -1,13 +1,24 @@
 import { FilePlus2, History, LockKeyhole, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { templateFor } from '../forms/templates'
-import { reviewPath } from '../shared/review'
+import { today } from '../shared/access'
+import { ensure } from '../shared/errors'
+import { requestPath, reviewPath } from '../shared/review'
 import { baseRef, labelAt, type RecordInfo, revKey } from '../shared/source'
 import { type PacketInfo, type SourceChoice, submissionPath } from '../shared/submission'
-import { call, external, Feedback, Loading, useAction, useDesk, useLoad } from './client'
+import {
+  call,
+  external,
+  Feedback,
+  Loading,
+  useAction,
+  useDesk,
+  useLoad,
+  useProtect,
+} from './client'
 import { Facts } from './evidence'
 import { editable, editPacket, type Flow, Group, Trail, timestamp } from './packet'
-import { Btn, Card, Footer, Input, Next, Note } from './parts'
+import { Btn, Card, Footer, Input, Next, Note, Select } from './parts'
 import { unit } from './planning'
 import { Inspect, Memo, Selected } from './records'
 
@@ -71,6 +82,17 @@ export function Supporting({ p, reload }: { p: PacketInfo; reload: () => void })
         <Note>
           Check the record and its revision before approval. Only documents selected for the
           confirmed channel leave the workspace.
+        </Note>
+      )}
+      {can && !original && p.separate && (
+        <Note>
+          A separate reviewer must approve records you supplied. Choose another contributor’s
+          existing record or request it from them.{' '}
+          {auth.roles.includes('lead') && (
+            <Btn className="qa-lean" to={submissionPath(p.id) + '/ask'}>
+              Request record
+            </Btn>
+          )}
         </Note>
       )}
       {can ? (
@@ -155,6 +177,23 @@ export function Materials({ p, reload }: Flow) {
           ) : null
         }
       />
+      {editable(p) && auth.roles.includes('lead') && (
+        <Btn className="qa-lean" to={here + '/ask'}>
+          Request supporting record
+        </Btn>
+      )}
+      {p.requests.length > 0 && (
+        <Group title="Supporting requests">
+          {p.requests.map((w) => (
+            <Card
+              key={w.id}
+              title={w.title}
+              sub={w.phase === 'closed' ? 'Accepted' : w.phase}
+              to={requestPath(p.id, w.id)}
+            />
+          ))}
+        </Group>
+      )}
       {p.hidden > 0 && (
         <Note icon={LockKeyhole}>
           Some records are inaccessible. Restore source access or request a replacement through the
@@ -303,6 +342,89 @@ export function PacketLog({ p }: { p: PacketInfo }) {
         </Btn>
         <Btn to={submissionPath(p.id) + '/submission'}>Done</Btn>
       </Footer>
+    </>
+  )
+}
+
+export function RequestRecord({ p }: { p: PacketInfo }) {
+  const { auth, go, notify } = useDesk()
+  const [title, name] = useState('')
+  const [note, write] = useState('')
+  const [assigned, choose] = useState('')
+  const [due, deadline] = useState('')
+  const { pending, error, run } = useAction()
+  const release = useProtect(!!(title || note || assigned || due))
+  const back = submissionPath(p.id) + '/sources'
+  const allowed = editable(p) && auth.roles.includes('lead') && p.review.version === p.basis
+  const people = p.contributors.filter((m) => !p.separate || m.id !== auth.actor.id)
+  return (
+    <>
+      <Trail p={p} title="Request supporting record" back={back} from="Approved evidence" />
+      {!allowed ? (
+        <>
+          <Note>
+            Check the current evidence version with Academic Planning before requesting more
+            records.
+          </Note>
+          <Btn to={submissionPath(p.id)}>View submission</Btn>
+        </>
+      ) : !people.length ? (
+        <Note>Assign a contributor in University settings first.</Note>
+      ) : (
+        <>
+          <Input label="Record to supply" value={title} set={name} />
+          <Select
+            label="Assign to"
+            placeholder="Choose a contributor"
+            choices={people}
+            value={assigned}
+            set={choose}
+          />
+          <Input
+            type="date"
+            label="Due date"
+            min={today(auth.site?.zone ?? 'UTC')}
+            value={due}
+            set={deadline}
+          />
+          <Memo label="What should they provide?" value={note} set={write} limit={1700} />
+          <Note>
+            One Jira task will be assigned. The contributor can see the programme and this request.
+            Leave internal review notes out. After approval, refresh the submission to include their
+            response.
+          </Note>
+          <Feedback error={error} pending={pending} />
+          <Footer>
+            <Btn className="qa-subtle" to={back}>
+              Cancel
+            </Btn>
+            <Next
+              disabled={pending}
+              onClick={() =>
+                void run(async () => {
+                  ensure(
+                    assigned && title.trim() && due && note.trim().length >= 4,
+                    'Specify the record, contributor, due date and what to supply.',
+                  )
+                  const out = await call('requestSupport', {
+                    ...editPacket(p),
+                    review: p.review.version,
+                    title,
+                    note,
+                    assigned,
+                    due,
+                  })
+                  release()
+                  go(requestPath(p.id, out.work))
+                  notify(out.issue ?? 'Request sent in Jira.')
+                })
+              }
+            >
+              Send request
+            </Next>
+          </Footer>
+        </>
+      )}
     </>
   )
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { readAsset } from '../integrations/assets'
 import { createProgrammePage } from '../integrations/setup'
 import {
   approvedPage,
@@ -77,15 +78,20 @@ export const programmes = {
       const { anchor: _a, ...data } = s.data
       return { ...s, data }
     })
-    return { subjects, members: contacts(c), sessions: c.cfg.sessions }
+    return { subjects, members: contacts(c), sessions: c.cfg.sessions, assets: !!c.cfg.assets }
   }),
   programme: endpoint(z.strictObject({ id: key }), async (ctx, p) => {
     const c = active(ctx, 'lead', 'reviewer', 'officer')
     const row = await programme(c, p.id)
-    const references = await present(
-      c,
-      row.data.timetables.map((t) => t.proof),
-    )
+    const references = await present(c, [
+      ...row.data.timetables.map((t) => t.proof),
+      ...(row.data.directorySource ? [row.data.directorySource.proof] : []),
+    ])
+    const asset = row.data.asset
+      ? await readAsset(c, row.data.asset).catch(() => undefined)
+      : undefined
+    const authority = row.data.directorySource
+    const source = authority && references(authority.proof)
     const anchor = row.data.anchor
       ? await approvedPage(c, row.data.anchor)
           .then(pageRecord)
@@ -107,6 +113,12 @@ export const programmes = {
       id: p.id,
       version: row.version,
       data: stripProgramme(row.data),
+      assets: !!c.cfg.assets,
+      asset: asset && { ...asset, changed: row.data.assetStamp !== asset.stamp },
+      register:
+        source?.record && authority
+          ? { ...authority, record: source.record, stale: source.stale }
+          : undefined,
       anchor,
       hasAnchor: Boolean(row.data.anchor),
       timetables,
@@ -120,6 +132,7 @@ export const programmes = {
       id: key.optional(),
       data: details,
       clearAnchor: z.boolean().optional(),
+      assetStamp: z.string().length(64).optional(),
     }),
     async (ctx, p) => {
       const c = active(ctx, 'lead')
@@ -150,12 +163,21 @@ export const programmes = {
             'Select an active university contact.',
           )
       if (d.anchor) await approvedPage(c, d.anchor)
+      const asset = d.asset ? await readAsset(c, d.asset) : undefined
+      if (asset)
+        ensure(
+          asset.stamp === p.assetStamp,
+          'Inspect the current Assets record before saving.',
+          'changed',
+        )
       const data: DirectoryRow = {
         ...old?.data,
         ...d,
         anchor: p.clearAnchor ? undefined : d.anchor || old?.data.anchor,
         timetables: old?.data.timetables ?? [],
       }
+      if (!d.asset) delete data.asset
+      data.assetStamp = asset?.stamp
       if (!d.owner) delete data.owner
       if (!d.head) delete data.head
       if (!d.exams) delete data.exams

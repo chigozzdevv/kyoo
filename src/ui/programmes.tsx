@@ -14,6 +14,7 @@ import { requestPath } from '../shared/review'
 import { baseRef, labelAt, type RecordInfo, revKey } from '../shared/source'
 import { call, Feedback, Loading, type Output, useAction, useDesk, useLoad } from './client'
 import { ProgrammeReviews } from './dashboard'
+import { AssetChoice, AssetDetails, ImportDirectory } from './importDirectory'
 import {
   Back,
   Btn,
@@ -39,6 +40,7 @@ type Profile = Output<'programme'>
 export function Programmes() {
   const { path, auth } = useDesk()
   const id = path[1]
+  if (id === 'import' && canPlan(auth.roles)) return <ImportDirectory />
   if (id && id !== 'add') return <OneProgramme id={id} key={id} />
   return <Directory add={id === 'add' && canPlan(auth.roles)} />
 }
@@ -47,16 +49,19 @@ function Directory({ add }: { add: boolean }) {
   const state = useLoad(() => call('directory', {}), 'directory')
   if (!state.data) return <Loading state={state} />
   const { subjects, members } = state.data
-  if (add) return <Edit members={members} />
+  if (add) return <Edit members={members} assets={state.data.assets} />
   return (
     <main className="qa-overview qa-arrive">
       <HomeTitle
         context={subjects.length + ' programme' + (subjects.length === 1 ? '' : 's')}
         action={
           canPlan(auth.roles) ? (
-            <Btn to="programmes/add" className="qa-b qa-action">
-              <Plus /> Add programme
-            </Btn>
+            <div className="ky-actions">
+              <Btn to="programmes/import">Import directory</Btn>
+              <Btn to="programmes/add" className="qa-b qa-action">
+                <Plus /> Add programme
+              </Btn>
+            </div>
           ) : null
         }
       >
@@ -82,7 +87,15 @@ function Directory({ add }: { add: boolean }) {
     </main>
   )
 }
-function Edit({ profile, members }: { profile?: Profile; members: Member[] }) {
+function Edit({
+  profile,
+  members,
+  assets,
+}: {
+  profile?: Profile
+  members: Member[]
+  assets?: boolean
+}) {
   const { auth, go, notify, path } = useDesk()
   const { run, error, pending } = useAction()
   const [info, set] = useState<Programme>(
@@ -98,6 +111,7 @@ function Edit({ profile, members }: { profile?: Profile; members: Member[] }) {
         graduated: 'Unknown',
       },
   )
+  const [assetStamp, stamp] = useState(profile?.asset?.changed ? undefined : profile?.asset?.stamp)
   const [anchor, link] = useState(profile?.anchor)
   const [aliases, rename] = useState(info.aliases.join(', '))
   const fields = (k: 'code' | 'name' | 'campus' | 'department' | 'award', label: string) => (
@@ -123,6 +137,16 @@ function Edit({ profile, members }: { profile?: Profile; members: Member[] }) {
       <Back to={back}>{profile ? info.name : 'Programmes'}</Back>
       <Title>{profile ? 'Edit programme' : 'Add programme'}</Title>
       <div className="ky-stack">
+        {(assets || profile?.assets || info.asset) && (
+          <AssetChoice
+            existing={!!profile}
+            value={info.asset}
+            save={(asset, value, fields) => {
+              set({ ...info, ...fields, asset })
+              stamp(value)
+            }}
+          />
+        )}
         {fields('name', 'Programme name')}
         <div className="ky-grid">
           {fields('code', 'Programme code')}
@@ -199,6 +223,7 @@ function Edit({ profile, members }: { profile?: Profile; members: Member[] }) {
                   data,
                   id: profile?.id,
                   version: profile?.version ?? 0,
+                  assetStamp,
                   clearAnchor: Boolean(profile?.anchor && !anchor),
                 })
                 go(path[2] === 'review' ? 'new/' + id : 'programmes/' + id, true)
@@ -292,6 +317,30 @@ function ProfileView({ profile: p }: { profile: Profile }) {
         >
           Sources
         </Section>
+        {p.register && (
+          <Card
+            title={p.register.record.title}
+            sub={
+              p.register.location +
+              ' · ' +
+              (p.register.stale ? 'Source updated' : labelAt(p.register.proof))
+            }
+            onClick={() =>
+              p.register && inspect({ ...p.register.record, ref: baseRef(p.register.proof) })
+            }
+          />
+        )}
+        {a.asset &&
+          (p.asset ? (
+            <details className="ky-detail">
+              <summary>
+                {p.asset.changed ? 'Assets object changed' : 'Assets · ' + p.asset.key}
+              </summary>
+              <AssetDetails record={p.asset} />
+            </details>
+          ) : (
+            <Note>Assets is unavailable. The approved profile remains available.</Note>
+          ))}
         {!p.hasAnchor &&
           canPlan(auth.roles) &&
           (!register ? (

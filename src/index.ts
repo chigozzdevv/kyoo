@@ -1,6 +1,7 @@
 import Resolver from '@forge/resolver'
 import { programmes } from './server/directory'
 import { impactMethods } from './server/impact'
+import { importMethods } from './server/imports'
 import { investigations } from './server/investigation'
 import { migrationMethods } from './server/migrate'
 import { replies } from './server/replies'
@@ -16,6 +17,7 @@ export { garbage, upgrade } from './server/database'
 
 const methods = {
   ...workspace,
+  ...importMethods,
   ...impactMethods,
   ...migrationMethods,
   ...standardMethods,

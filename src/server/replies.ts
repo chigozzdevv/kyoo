@@ -119,7 +119,7 @@ export const replies = {
       digest([w.id, c.actor, p.item, prior && revKey(prior), p.sha]),
       prior,
     )
-    if (!p.data) await new Transfer(run, c.store).discard(p.op)
+    if (!p.data) await new Transfer(run, c.store).finish(p.op)
     return saved
   }),
   responseDraft: endpoint(

@@ -30,11 +30,13 @@ export function db(actor: string) {
 export async function ready<T>(load: () => Promise<T>) {
   try {
     return await load()
-  } catch {
+  } catch (initial) {
+    if (initial instanceof Problem) throw initial
     try {
       await upgrade()
       return await load()
-    } catch {
+    } catch (retry) {
+      if (retry instanceof Problem) throw retry
       throw new Problem(
         'Kyoo storage is not ready. Refresh in a moment. If this continues, ask the site administrator to check Forge SQL.',
         'retry',

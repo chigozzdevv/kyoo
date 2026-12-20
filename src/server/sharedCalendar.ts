@@ -198,7 +198,7 @@ export const sharedCalendarMethods = {
         previous.proof.sha === prior.sha,
         'Confluence could not confirm the earlier revision. Check version history before proceeding.',
       )
-      if (!p.file.data) await new Transfer(run, c.store).discard(p.file.op)
+      if (!p.file.data) await new Transfer(run, c.store).finish(p.file.op)
       return saved
     },
   ),

@@ -140,7 +140,7 @@ export const sourceMethods = {
       bytes,
       c.actor + ':' + p.sha + ':' + p.name,
     )
-    if (!p.data) await new Transfer(run, c.store).discard(p.op)
+    if (!p.data) await new Transfer(run, c.store).finish(p.op)
     return saved
   }),
 }

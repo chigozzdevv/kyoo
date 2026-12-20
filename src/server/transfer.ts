@@ -25,24 +25,31 @@ export class Transfer {
       'Invalid upload part.',
     )
     const author = digest(this.store.actor)
-    const [usage] = await this.query<{ n: number }>(
-      'SELECT COUNT(*) AS n FROM kyoo_transfer WHERE tenant=? AND author=?',
-      [this.store.tenant, author],
+    const [usage] = await this.query<{ n: number; latest: number }>(
+      'SELECT COUNT(*) AS n,MAX(expires) AS latest FROM kyoo_transfer WHERE tenant=? AND author=? AND expires>? AND NOT (packet=? AND seq=?)',
+      [this.store.tenant, author, now, this.prefix(id)[1], seq],
     )
-    ensure(
-      Number(usage.n) <= 180,
-      'You have too many unfinished uploads. Finish or discard earlier uploads first.',
-    )
+    if (Number(usage.n) >= 180) {
+      const minutes = Math.max(1, Math.ceil((Number(usage.latest) - now) / 60000))
+      throw new Problem(
+        'Too many unfinished uploads. Finish the other uploads or retry in ' +
+          minutes +
+          (minutes === 1 ? ' minute.' : ' minutes.'),
+        'retry',
+      )
+    }
     try {
       await this.query(
         'INSERT INTO kyoo_transfer (tenant,packet,seq,author,expires,payload) VALUES (?,?,?,?,?,?)',
         [...this.prefix(id), seq, author, now + 60 * 60 * 1000, bytes],
       )
     } catch {
-      const [row] = await this.query<{ payload: string }>(
-        'SELECT payload FROM kyoo_transfer WHERE tenant=? AND packet=? AND seq=?',
+      const [row] = await this.query<{ payload: string; expires: number }>(
+        'SELECT payload,expires FROM kyoo_transfer WHERE tenant=? AND packet=? AND seq=?',
         [...this.prefix(id), seq],
       )
+      if (row && Number(row.expires) <= now)
+        throw new Problem('This upload expired. Choose the original file again.', 'retry')
       if (!row || row.payload !== bytes)
         throw new Problem('Could not save an upload part. Select the file again.', 'retry')
     }
@@ -69,6 +76,11 @@ export class Transfer {
     }
     ensure(parts.length === n, 'An upload part expired. Choose the file again.')
     return Buffer.concat(parts)
+  }
+  // A temporary cleanup failure cannot undo a verified Confluence write.
+  // The hourly sweep will reclaim any expired parts left behind.
+  async finish(id: string) {
+    await this.discard(id).catch(() => {})
   }
   discard(id: string) {
     return this.query('DELETE FROM kyoo_transfer WHERE tenant=? AND packet=?', this.prefix(id))

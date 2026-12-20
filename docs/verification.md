@@ -29,17 +29,18 @@ Start with one administrator who can configure both products. Use a second Atlas
 
 The two live accounts exercised separate roles. Concurrent independent reviewer writes were checked in the SQL regression suite and stale drafts in the browser. A connected Assets workspace and an actual accreditor portal are outside this site's exercise.
 
-## Two-file review
+## Reviewing original PDFs
 
-The live retest used a private partial review of final-year papers. Use separate reviewer and contributor logins.
+The private two-account review used a training timetable and 30 exam papers across six semesters.
 
-1. Check the 30 expected papers against six semesters. Open the duplicate and the wrong-session finding. Request the two replacements together.
-2. As the contributor, try a correctly named file with the wrong session inside. The form must identify the expected year, clear that warning on edit and preserve the first saved file. Send both papers. In this exercise, the second paper asked for two answers but included only one question.
-3. As the reviewer, open the first file and choose **Accept file**. Check that the request shows one acceptance. Open the second file and choose **Return for changes**. Ask for the missing question.
-4. Only the returned paper should be editable by the contributor. Resubmit it, check the previous feedback against version two, then accept. Jira should now show **Done**, while the checklist still has 28 matches to review.
-5. Expand a semester, deselect a paper and preview another. Return to the same row and check that 27 remain selected. Restore the selection, verify the versions and accept the 28 matches. Approve the requirement.
+1. In **Programmes**, choose files from the computer. Check the saved count and open the originals under **Search in → Uploaded files**. The new batch contained ten PDFs. For the two older matches that still used text copies, the reviewer linked and approved the issued PDFs for this review.
+2. Check the content of the papers. The search matched 28 and identified a duplicate and an incorrect session. A code, semester and session printed on one line must be read separately. Open each source in Confluence.
+3. Request both files together. Check the resulting Jira issue directly. Sign in independently as the contributor. Upload the good paper, then a correctly named PDF with the wrong academic year inside. The year must be rejected without losing the first draft.
+4. Choose the same filename with the correct year and only one page of a two-page exam. Reopen the drafts, send both PDFs and review them from the other account. Accept the complete paper. Return the incomplete one with a reason.
+5. Verify only the returned paper can be edited. Resubmit the original two-page PDF under the same filename. Open the returned version and compare it with the current one. Check the page count, previous feedback and current Confluence version. Use **View text** and **Download text** to check both questions and the page break. Scans need a searchable text layer for conversion.
+6. Accept the second revision. The live Jira issue showed **Done**, both files were accepted and the contributor had zero open requests. Open the other papers before approving the requirement. Save the internal evidence index and verify each version and SHA-256 against the original files.
 
-The saved internal index contained all 30 distinct entries, including the two replacement text copies at versions one and two. The 23 excluded requirements stayed outside the review. This exercise did not submit anything to an accreditor.
+The saved index contained 30 distinct PDFs. All 30 file digests and versions matched, including the corrected paper at version two. The 23 excluded requirements remained outside this exercise. No external submission was made.
 
 ## Verifying documents
 

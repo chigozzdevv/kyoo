@@ -19,10 +19,10 @@
     "forge": "node .kyoo/tools/node_modules/@forge/cli/out/bin/cli.js"
   },
   "dependencies": {
-    "@forge/api": "8.6.0",
-    "@forge/bridge": "7.5.0",
-    "@forge/events": "3.0.12",
-    "@forge/llm": "1.1.1",
+    "@forge/api": "8.6.1",
+    "@forge/bridge": "7.5.1",
+    "@forge/events": "3.0.13",
+    "@forge/llm": "1.1.2",
     "@forge/resolver": "2.0.2",
     "@forge/sql": "4.0.13",
     "@pdf-lib/fontkit": "1.1.1",
@@ -37,6 +37,11 @@
     "saxes": "6.0.0",
     "unpdf": "3.1.0",
     "zod": "4.6.7"
+  },
+  "overrides": {
+    "@atlaskit/editor-prosemirror": {
+      "prosemirror-view": "1.44.4"
+    }
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

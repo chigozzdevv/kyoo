@@ -70,6 +70,8 @@ const pointer = z.strictObject({
   part: z.number().int().min(1).max(5000),
   location: z.string().trim().min(1).max(300),
   excerpt: part,
+  fromLine: z.number().int().min(1).max(100000).optional(),
+  toLine: z.number().int().min(1).max(100000).optional(),
   first: z.number().int().min(1).max(5000).optional(),
   last: z.number().int().min(1).max(5000).optional(),
 })

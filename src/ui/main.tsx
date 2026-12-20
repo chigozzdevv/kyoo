@@ -13,6 +13,7 @@ import { Programmes } from './programmes'
 import { Requests, useTasks, WorkspaceHome } from './requests'
 import { Setup } from './setup'
 import { Standards } from './standards'
+import { Submissions } from './submissions'
 import './kyoo.css'
 import './extra.css'
 
@@ -183,6 +184,12 @@ function Workspace() {
       return (
         <Layout>
           <New />
+        </Layout>
+      )
+    if (path[0] === 'submissions')
+      return (
+        <Layout>
+          <Submissions />
         </Layout>
       )
     if (path[0] === 'checklists') return <Layout>{path[1] ? <Checklist /> : <Library />}</Layout>

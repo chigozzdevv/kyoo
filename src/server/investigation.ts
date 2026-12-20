@@ -29,7 +29,14 @@ import { type Active, active, endpoint } from './context'
 import { activeRequest, publicScan, references } from './coverage'
 import { courseMap } from './credits'
 import { acceptEvidence, approveCheck, stamp, unfinished } from './decisions'
-import { assess, identifyDuplicates, makeCandidate, matchSource, upsertCandidate } from './evidence'
+import {
+  assess,
+  identifyDuplicates,
+  makeCandidate,
+  matchSource,
+  matchUpload,
+  upsertCandidate,
+} from './evidence'
 import { checkFor, currentRules, itemFor } from './expectations'
 import {
   academicUser,
@@ -187,6 +194,29 @@ const forItem = { ...choose, item: key }
 const redact = (s: string) =>
   s.length <= 260 ? s : 'This source was unavailable. Recheck its connection.'
 export const investigations = {
+  matchUploads: endpoint(
+    z.strictObject({ ...reviewInput, files: z.array(ref).min(1).max(4) }),
+    async (ctx, p) => {
+      const c = academicUser(ctx)
+      const row = await modify(c, p)
+      unfinished(row.data)
+      permit(p.files.every((f) => f.kind === 'file' && f.page === c.cfg.home))
+      const sources = await mapLimit(p.files, (f) => readSource(c, f), 2)
+      const unmatched: string[] = []
+      for (const s of sources) {
+        if (s.document.issue || !matchUpload(row.data, s).length) unmatched.push(revKey(s.proof))
+      }
+      await verifyCurrent(
+        c,
+        sources.map((s) => s.proof),
+      )
+      const saved =
+        unmatched.length === sources.length
+          ? { id: row.id, version: row.version }
+          : await commitReview(c, row, 'Matched uploaded evidence', p.op)
+      return { ...saved, unmatched }
+    },
+  ),
   creditDetails: endpoint(
     z.strictObject({
       id: key,

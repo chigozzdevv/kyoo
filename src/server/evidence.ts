@@ -8,11 +8,12 @@ import {
   type Check,
   distinct,
   type Expected,
+  isActive,
   type PresentedItem,
   type Review,
   type Trace,
 } from '../shared/review'
-import { type Ref, revKey, type SourceData } from '../shared/source'
+import { fileLabel, type Ref, revKey, type SourceData } from '../shared/source'
 import type { Rule } from '../shared/standards'
 import { calendarTitle, checkCalendar } from './calendarChecks'
 import { evaluateCredits } from './credits'
@@ -573,6 +574,39 @@ export function matchSource(r: Review, s: SourceData, trace: Trace) {
     }
     if (consider.length) identifyDuplicates(check)
   }
+}
+// A reviewer can supply a batch from the checklist. Only suggest destinations.
+// Never reopen a decision, bypass an assignment or use a label as proof.
+export function matchUpload(r: Review, s: SourceData) {
+  const paper = paperDetails(s)
+  const name = normalized(fileLabel(s.title).replace(/\.[^.]+$/, ''))
+  const open = currentRules(r).filter((ch) => !ch.exception && !ch.approved)
+  const named = open.filter((ch) =>
+    ch.items.some((item) => item.kind === 'record' && normalized(item.title) === name),
+  )
+  const linked: string[] = []
+  for (const check of named.length ? named : open) {
+    const rule = r.edition.rules.find((x) => x.id === check.id)
+    if (!rule) continue
+    const target = rule.method === 'exam' ? relatedPaper(s, check.items, paper) : undefined
+    for (const item of check.items) {
+      if (
+        item.accepted ||
+        item.missing ||
+        item.kind === 'baseline' ||
+        r.work.some((w) => isActive(w) && w.items.includes(item.id))
+      )
+        continue
+      if (item.course ? target !== item : !possiblyRelevant(rule, item, s, r.profile)) continue
+      const previous = item.options.find((m) => revKey(m.proof) === revKey(s.proof))
+      if (previous?.rejected || previous?.retired || previous?.submittedBy) continue
+      const result = assess(rule, item, s, r.profile, paper)
+      upsertCandidate(item, makeCandidate(s, result, { via: 'Direct' }))
+      linked.push(item.id)
+    }
+    identifyDuplicates(check)
+  }
+  return linked
 }
 export function availability(i: PresentedItem) {
   return i.options.filter(

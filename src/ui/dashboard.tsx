@@ -12,6 +12,7 @@ import {
   Play,
   RefreshCw,
   Search,
+  UploadCloud,
   Users,
 } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
@@ -28,6 +29,7 @@ import {
   reviewPath,
   rulePath,
 } from '../shared/review'
+import { baseRef, fileLabel, type RecordInfo, revKey } from '../shared/source'
 import { submissionPath } from '../shared/submission'
 import {
   call,
@@ -38,6 +40,7 @@ import {
   useAction,
   useDesk,
   useLoad,
+  useProtect,
 } from './client'
 import { ImpactAlert } from './impact'
 import { PrepareControl } from './packet'
@@ -60,7 +63,7 @@ import {
   Work,
 } from './parts'
 import { Excluded, type ReviewView, unit } from './planning'
-import { uuid } from './records'
+import { Upload, uuid } from './records'
 
 export const who = (r: ReviewView, id?: string) =>
   r.members.find((u) => u.id === id)?.name || 'University member'
@@ -351,6 +354,31 @@ export function Progress({ r, reload }: { r: ReviewView; reload: () => void }) {
   const { run, pending, error } = useAction()
   const { auth } = useDesk()
   const editable = writable(r) && auth.roles.some((x) => x === 'lead' || x === 'reviewer')
+  const [adding, add] = useState(false)
+  const [writing, busy] = useState(false)
+  const [records, queue] = useState<RecordInfo[]>([])
+  const [unmatched, miss] = useState<string[]>([])
+  const [finished, finish] = useState(false)
+  const version = useRef(r.status.version)
+  const lock = writing || pending
+  useProtect(adding && (lock || !!records.length))
+  const match = () =>
+    void run(async () => {
+      for (let i = 0; i < records.length; i += 4) {
+        const group = records.slice(i, i + 4)
+        const result = await call('matchUploads', {
+          id: r.status.id,
+          version: version.current,
+          op: uuid(),
+          files: group.map((f) => baseRef(f.ref)),
+        })
+        version.current = result.version
+        queue((old) => old.filter((f) => !group.includes(f)))
+        const skipped = group.filter((f) => result.unmatched.includes(revKey(f.ref)))
+        if (skipped.length) miss((old) => [...old, ...skipped.map((f) => fileLabel(f.title))])
+      }
+      finish(true)
+    })
   const latest = useRef(local)
   const live = useRef(true)
   const active = editable && local.scan?.mine && !local.scan?.paused && !local.scan?.completed
@@ -476,7 +504,14 @@ export function Progress({ r, reload }: { r: ReviewView; reload: () => void }) {
             </Note>
           ) : null}
         </details>
+        {editable && (!s || s.completed) && !adding && (
+          <Btn className="qa-lean" disabled={pending} onClick={() => add(true)}>
+            <UploadCloud />
+            Add files
+          </Btn>
+        )}
         {editable &&
+          !adding &&
           !active &&
           (s?.paused && s.mine ? (
             <div className="ky-options">
@@ -493,6 +528,73 @@ export function Progress({ r, reload }: { r: ReviewView; reload: () => void }) {
             </Btn>
           ))}
       </div>
+      {adding && (
+        <section className="ky-stack qa-box">
+          {!finished && !pending && (
+            <Upload
+              multiple
+              label="Upload evidence"
+              compact
+              onBusy={busy}
+              onSelect={(f) =>
+                queue((old) =>
+                  old.some((o) => revKey(o.ref) === revKey(f.ref)) ? old : [...old, f],
+                )
+              }
+            />
+          )}
+          {records.length > 0 && (
+            <details className="ky-detail">
+              <summary>
+                {unit(records.length, 'file')} {pending ? 'left to check' : 'selected'}
+              </summary>
+              {records.map((f) => (
+                <div className="ky-space" key={revKey(f.ref)}>
+                  <span>{fileLabel(f.title)}</span>
+                  <Btn
+                    disabled={lock}
+                    className="qa-lean"
+                    onClick={() => queue((old) => old.filter((o) => o !== f))}
+                  >
+                    Remove
+                  </Btn>
+                </div>
+              ))}
+            </details>
+          )}
+          {finished && !unmatched.length && <span role="status">Files matched</span>}
+          {unmatched.length > 0 && (
+            <Note>
+              Saved in Confluence. Link these files from the relevant requirement.
+              <ul>
+                {unmatched.map((name) => (
+                  <li key={name}>{name}</li>
+                ))}
+              </ul>
+            </Note>
+          )}
+          <div className="ky-actions">
+            <Btn
+              disabled={lock}
+              className="qa-subtle"
+              onClick={() => {
+                add(false)
+                miss([])
+                finish(false)
+                queue([])
+                if (version.current !== r.status.version) reload()
+              }}
+            >
+              {finished && version.current !== r.status.version ? 'View matches' : 'Close'}
+            </Btn>
+            {records.length > 0 && (
+              <Next disabled={lock} onClick={match}>
+                {pending ? 'Matching…' : 'Match ' + unit(records.length, 'file')}
+              </Next>
+            )}
+          </div>
+        </section>
+      )}
       <Feedback error={reason || error}>
         {(reason || error) && (
           <Btn className="qa-lean" onClick={reload}>

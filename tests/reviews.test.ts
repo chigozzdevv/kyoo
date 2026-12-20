@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { freeze } from '../src/server/binder'
 import { card, coverage, visibleCheck, visibleItem } from '../src/server/coverage'
 import { acceptEvidence, approveCheck } from '../src/server/decisions'
-import { evaluatePaper, matchSource, sessionMarks } from '../src/server/evidence'
+import { evaluatePaper, matchSource, matchUpload, sessionMarks } from '../src/server/evidence'
 import {
   derive,
   knownSessions,
@@ -180,6 +180,26 @@ describe('Review scope', () => {
   })
 })
 describe('Verified paper matching', () => {
+  it('routes labelled evidence to its own requirement without approving or multiplying matches', () => {
+    const { r, p } = schedule()
+    r.selected = ['ug-1', 'ug-2']
+    r.checks = structure(r, p)
+    const record = source(
+      186,
+      'Student handbook · a123456789ab.pdf',
+      'Student handbook. The student files are held in the Registry.',
+    )
+    const target = r.checks.find((x) => x.id === 'ug-2')
+    if (!target) throw Error('Missing handbook requirement')
+    expect(matchUpload(r, record)).toEqual([target.items[0].id])
+    expect(matchUpload(r, record)).toEqual([target.items[0].id])
+    expect(target.items[0].options).toHaveLength(1)
+    expect(target.items[0].options[0].result).toBe('question')
+    expect(target.items[0].accepted).toBeUndefined()
+    target.approved = by
+    expect(matchUpload(r, source(187, 'Student files.pdf', 'Registry record'))).toHaveLength(1)
+    expect(target.approved).toBe(by)
+  })
   it('prefers the correctly filed copy of identical papers, even on older saved reviews', () => {
     const { r, p, rows } = schedule()
     const right = source(1, 'CS410 2021-2022.pdf', body(rows[0]))
@@ -351,6 +371,10 @@ describe('Request lifecycle on real evidence decisions', () => {
     expect(JSON.stringify(w.needs)).not.toMatch(
       /2020|att3|File |proof|author|sha|basis|href|timetables|actor/,
     )
+  })
+  it('keeps bulk matching out of an assigned contributor request', () => {
+    const { r, rows } = start()
+    expect(matchUpload(r, source(210, filename(rows[0]), body(rows[0])))).toEqual([])
   })
   it('blocks overlapping work, a response from the wrong account and wrong content before writing', () => {
     const { r, p, items, w, payload, rows } = start()

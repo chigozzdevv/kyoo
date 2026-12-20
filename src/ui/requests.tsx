@@ -30,6 +30,7 @@ import {
 import { type Attention, Overview, ReviewPage, who } from './dashboard'
 import { askTitle, Grid, Manual, needsSource, recommended, termTitle } from './evidence'
 import { paper } from './illustration'
+import { Updates } from './notifications'
 import {
   Back,
   Badge,
@@ -186,6 +187,7 @@ export function WorkspaceHome({
         banner={
           <>
             {notice}
+            <Updates />
             {tasks.warning}
             {tasks.more}
           </>
@@ -196,6 +198,7 @@ export function WorkspaceHome({
     <main className="qa-overview qa-arrive">
       <HomeTitle>Overview</HomeTitle>
       {notice}
+      <Updates />
       {tasks.warning}
       <section className="qa-agenda">
         <h2>Needs attention</h2>

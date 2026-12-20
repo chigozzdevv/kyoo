@@ -18,6 +18,7 @@ import {
   useDesk,
   useLoad,
 } from './client'
+import { CheckHistory } from './notifications'
 import {
   Back,
   Btn,
@@ -544,6 +545,7 @@ function Configure({ data: initial }: { data: Output<'setup'> }) {
           set={(assets) => update({ assets })}
         />
       </div>
+      {initial.settings && <CheckHistory />}
       {statuses.map((s) => (
         <Note
           key={s.label + s.message}

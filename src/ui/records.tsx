@@ -15,6 +15,7 @@ import {
 import { useState } from 'react'
 import { academic } from '../shared/access'
 import { ensure } from '../shared/errors'
+import { checkSelection, pastedSource } from '../shared/paste'
 import {
   allowedTypes,
   baseRef,
@@ -141,22 +142,50 @@ export function Upload({
   const [progress, update] = useState('')
   const { run, pending, error } = useAction()
   const [failures, report] = useState<string[]>([])
+  const [pasting, setPasting] = useState(false)
+  const [name, setName] = useState('')
+  const [body, setBody] = useState('')
+  const [clipboard, hold] = useState<File[]>([])
+  const filter =
+    accept ??
+    Object.keys(allowedTypes)
+      .map((x) => '.' + x)
+      .join(',')
+  function clearPaste() {
+    setPasting(false)
+    setName('')
+    setBody('')
+    hold([])
+  }
+  function preview(files: File[]) {
+    if (pending || !files.length) return
+    try {
+      checkSelection(files, multiple, filter)
+      hold(files)
+      report([])
+    } catch (e) {
+      report([message(e)])
+    }
+  }
   async function send(files: File[]) {
     if (!files.length) return
     await run(async () => {
       report([])
       let completed = 0,
         next = 0
-      const errors: string[] = []
+      const errors: string[] = [],
+        retry: File[] = []
       async function worker() {
         while (next < files.length) {
           const i = next++
           const file = files[i]
           try {
+            checkSelection([file], multiple, filter)
             update(completed + 1 + ' of ' + files.length + ' · Uploading to Confluence…')
             const { record } = await sendFile(file, write, files.length === 1 ? update : undefined)
             onSelect(record)
           } catch (e) {
+            retry.push(file)
             errors.push(file.name + ' — ' + message(e))
           }
           completed++
@@ -164,6 +193,8 @@ export function Upload({
       }
       await Promise.all(Array.from({ length: Math.min(files.length, 3) }, worker))
       report(errors)
+      if (!errors.length) clearPaste()
+      else if (clipboard.length) hold(retry)
       update(completed - errors.length + ' of ' + completed + ' saved')
       done?.()
     })
@@ -176,15 +207,22 @@ export function Upload({
           {label}
           <input
             type="file"
-            disabled={pending}
+            disabled={pending || pasting || !!clipboard.length}
             aria-label={label}
             multiple={multiple}
-            accept={
-              accept ??
-              Object.keys(allowedTypes)
-                .map((x) => '.' + x)
-                .join(',')
-            }
+            accept={filter}
+            title="Choose, drop or paste files"
+            onPaste={(e) => {
+              if (e.clipboardData.files.length) {
+                e.preventDefault()
+                preview(Array.from(e.clipboardData.files))
+              }
+            }}
+            onDrop={(e) => {
+              e.preventDefault()
+              preview(Array.from(e.dataTransfer.files))
+            }}
+            onDragOver={(e) => e.preventDefault()}
             onChange={(e) => {
               const files = Array.from(e.target.files ?? [])
               e.target.value = ''
@@ -195,7 +233,70 @@ export function Upload({
         <span role="status" className="qa-micro">
           {progress || 'Up to 12 MB per file'}
         </span>
+        {!pasting && !clipboard.length && filter.includes('.txt') && filter.includes('.csv') && (
+          <Btn className="qa-lean" disabled={pending} onClick={() => setPasting(true)}>
+            Paste text or CSV
+          </Btn>
+        )}
       </div>
+      {!!clipboard.length && (
+        <div className="ky-stack">
+          <Note>Check these files before saving them in Confluence.</Note>
+          <span className="qa-hint ky-wrap">
+            {clipboard.map((f) => f.name + ' · ' + f.size.toLocaleString() + ' bytes').join('\n')}
+          </span>
+          <div className="ky-options">
+            <Btn disabled={pending} onClick={() => void send(clipboard)}>
+              Save files in Confluence
+            </Btn>
+            <Btn className="qa-lean" disabled={pending} onClick={() => hold([])}>
+              Clear files
+            </Btn>
+          </div>
+        </div>
+      )}
+      {pasting && !clipboard.length && (
+        <div className="ky-stack">
+          <Note>
+            Kyoo will save a new text copy in restricted Confluence storage. Use the original file
+            for signatures, page numbers and formatting.
+          </Note>
+          <Text
+            label="File name"
+            value={name}
+            set={setName}
+            placeholder="Record.txt or table.csv"
+            maxLength={146}
+            disabled={pending}
+          />
+          <Field label="Text or table rows">
+            <textarea
+              rows={6}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              disabled={pending}
+              spellCheck={false}
+            />
+          </Field>
+          <div className="ky-options">
+            <Btn
+              disabled={pending || !body.trim() || !name.trim()}
+              onClick={() => {
+                try {
+                  void send([pastedSource(name, body)])
+                } catch (e) {
+                  report([message(e)])
+                }
+              }}
+            >
+              Save copy in Confluence
+            </Btn>
+            <Btn className="qa-lean" disabled={pending} onClick={clearPaste}>
+              Discard text
+            </Btn>
+          </div>
+        </div>
+      )}
       <Feedback error={error || failures.join('\n')} />
     </div>
   )

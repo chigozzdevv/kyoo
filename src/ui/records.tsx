@@ -12,7 +12,7 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { academic } from '../shared/access'
 import { ensure } from '../shared/errors'
 import { isPageCandidate, pageIdentity } from '../shared/page'
@@ -315,12 +315,14 @@ export function Inspect({
   source,
   initialPart = 1,
   history = false,
+  after,
   close,
   select,
 }: {
   source: Ref
   initialPart?: number
   history?: boolean
+  after?: (proof: Proof) => ReactNode
   close?: () => void
   select?: Pick
 }) {
@@ -356,7 +358,7 @@ export function Inspect({
         <span className="qa-hint">
           {labelAt(row.ref)} · {row.type.split('/').pop()} · {row.proof.size.toLocaleString()} bytes
         </span>
-        <RecordLink item={row} />
+        {(!history || row.ref.kind !== 'file') && <RecordLink item={row} />}
       </div>
       {d.issue && <Note>{d.issue}</Note>}
       {d.text && <div className="ky-wrap ky-text">{d.text}</div>}
@@ -405,6 +407,7 @@ export function Inspect({
         )}
       </div>
       <Feedback error={error} pending={pending} />
+      {after?.(row.proof)}
     </div>
   )
 }

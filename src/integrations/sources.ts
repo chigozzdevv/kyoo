@@ -3,6 +3,7 @@ import api, { route } from '@forge/api'
 import type { Active } from '../server/context'
 import { once } from '../server/operations'
 import { adfText, extract, storageText } from '../server/text'
+import { newestRefs, verifyListing } from '../server/versions'
 import type { Page } from '../shared/access'
 import { ensure, Problem, permit } from '../shared/errors'
 import {
@@ -134,8 +135,8 @@ export async function current(c: Active, r: Ref): Promise<RecordInfo> {
   permit(a.id === r.id)
   return attachment(a, p)
 }
-export async function present(c: Active, refs: Ref[]) {
-  const byResource = new Map(refs.map((r) => [refKey(r), r]))
+export async function present(c: Active, refs: Ref[], direct = false) {
+  const byResource = newestRefs(refs)
   const available = new Map<string, RecordInfo>()
   const buckets = new Map<string, Ref[]>()
   for (const r of byResource.values()) {
@@ -156,19 +157,33 @@ export async function present(c: Active, refs: Ref[]) {
       permit(p.space === first.space)
       const root = pageRecord(p)
       available.set(refKey(root.ref), root)
-      const wanted = new Set(rows.filter((r) => r.kind === 'file').map((r) => r.id))
+      const files = rows.filter((r) => r.kind === 'file')
+      const wanted = new Set(files.map((r) => r.id))
       let after: string | undefined
-      for (let i = 0; i < 10 && wanted.size; i++) {
+      for (let i = 0; !direct && i < 10 && wanted.size; i++) {
         const result = await attachments(c, p.id, after)
         for (const item of result.results)
           if (wanted.delete(item.ref.id)) available.set(refKey(item.ref), item)
         after = result.more
         if (!after) break
       }
-      if (after && wanted.size) {
-        for (const r of rows.filter((r) => wanted.has(r.id)))
-          available.set(refKey(r), await current(c, r))
-      }
+      // The Confluence collection can lag behind the attachment endpoint after a write.
+      // Decisions use live per-attachment reads even when the list appears unchanged.
+      await mapLimit(
+        files.filter((r) => !verifyListing(r, available.get(refKey(r)))),
+        async (r) => {
+          available.delete(refKey(r))
+          try {
+            const a = await wiki<Attachment>(route`/wiki/api/v2/attachments/${r.id}`)
+            permit(a.id === r.id)
+            const exact = attachment(a, p)
+            if (verifyListing(r, exact)) available.set(refKey(r), exact)
+          } catch {
+            /* Permission changes always suppress metadata. */
+          }
+        },
+        5,
+      )
     } catch {
       /* Returning no identifiers or metadata is the only safe fallback on source failure. */
     }
@@ -281,7 +296,7 @@ export async function readSource(c: Active, r: Ref, history = false): Promise<So
 }
 export async function verifyCurrent(c: Active, proofs: Proof[]) {
   const set = [...new Map(proofs.map((p) => [revKey(p), p])).values()]
-  requireFresh(await present(c, set), set)
+  requireFresh(await present(c, set, true), set)
 }
 export function validateFile(name: string, data: Uint8Array) {
   const ext = extension(name)

@@ -120,3 +120,17 @@ describe('Source provenance and schedule ingestion', () => {
     await expect(tx.join('upload', bytes.length, 111)).rejects.toThrow()
   })
 })
+
+import { newestRefs, verifyListing } from '../src/server/versions'
+
+it('chooses the newest revision before testing an eventually consistent attachment list', () => {
+  const initial = { id: 'att74', kind: 'file' as const, space: '42', page: '62', version: 1 }
+  const revised = { ...initial, version: 2 }
+  const list = { title: 'Test', type: 'application/pdf', href: '/', ref: initial }
+  const newest = [...newestRefs([revised, initial]).values()]
+  expect(newest).toEqual([revised])
+  expect(verifyListing(newest[0], list)).toBe(false)
+  expect(verifyListing(newest[0], { ...list, ref: revised })).toBe(true)
+  expect(verifyListing(initial, { ...list, ref: { ...initial, page: '63' } })).toBe(false)
+  expect(verifyListing(initial, undefined)).toBe(false)
+})

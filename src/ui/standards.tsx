@@ -5,7 +5,6 @@ import {
   Info,
   Landmark,
   Library,
-  LockKeyhole,
   Pencil,
   UploadCloud,
 } from 'lucide-react'
@@ -190,11 +189,6 @@ function ImportStandard({ prior }: { prior?: string }) {
           <Lookup upload={false} confluenceOnly onSelect={pick} />
         )}
       </section>
-      {upload && (
-        <Note icon={LockKeyhole}>
-          Saved in the university’s restricted accreditation space in Confluence.
-        </Note>
-      )}
       {record && state.data?.ai && (
         <Tick checked={ai} set={enable}>
           Use paid Forge AI to propose checks from the first part of this document. I have checked

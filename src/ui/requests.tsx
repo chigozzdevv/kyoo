@@ -92,10 +92,10 @@ const status = (t: Ticket) =>
         : unit(openItems(t), 'file') + ' pending'
 function instruction({ need }: Entry) {
   if (need.kind !== 'exam') return need.reason
-  if (/duplicate/i.test(need.reason)) return 'Duplicate paper. Send the original for this course.'
+  if (/duplicate/i.test(need.reason)) return 'Duplicate paper'
   if (/session does not match/i.test(need.reason)) {
     const session = need.period?.split(' · ')[0]
-    if (session) return 'Wrong session. Send the ' + session + ' paper.'
+    if (session) return 'Wrong session · ' + session + ' needed.'
   }
   return need.reason
 }
@@ -726,11 +726,6 @@ function Reply({ data: d, reload }: Props) {
           Save note
         </Btn>
       </details>
-      {prepared.length > 0 && prepared.length < openItems(t) && (
-        <Note icon={Clock3}>
-          You can submit {unit(prepared.length, 'file')} now and add the rest later.
-        </Note>
-      )}
       <Feedback pending={saving} error={error}>
         <Btn className="qa-lean" onClick={reload}>
           Refresh request

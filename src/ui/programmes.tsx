@@ -422,17 +422,15 @@ function Records({ profile }: { profile: Profile }) {
   return (
     <Screen>
       <Back to={'programmes/' + profile.id}>{profile.data.name}</Back>
-      <Title sub="Check published records and related work before requesting more evidence.">
-        Find records
-      </Title>
+      <Title>Find records</Title>
       {file ? (
         <Inspect source={file.ref} close={() => show(undefined)} />
       ) : (
         <Lookup anchor={profile.anchor?.ref} onSelect={show} upload={false} />
       )}
-      <Section>Restricted uploads</Section>
-      <p className="qa-hint">Saved to the university’s restricted Confluence page.</p>
-      <Upload multiple label="Upload files" onSelect={(r) => saved((old) => [r, ...old])} />
+      {!file && (
+        <Upload multiple label="Upload files" onSelect={(r) => saved((old) => [r, ...old])} />
+      )}
       <div>
         {queue.map((r) => (
           <Card
@@ -501,9 +499,7 @@ function Timetable({
   return (
     <Screen>
       <Back to={back}>{p.data.name}</Back>
-      <Title sub="Use the approved exam timetable, with one row per course and semester.">
-        Exam timetable
-      </Title>
+      <Title>Exam timetable</Title>
       {!source && (
         <details className="ky-detail">
           <summary>Timetable format</summary>

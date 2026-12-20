@@ -7,7 +7,6 @@ import {
   Folder,
   GitFork,
   Link,
-  LockKeyhole,
   Search,
   X,
 } from 'lucide-react'
@@ -203,7 +202,11 @@ export function Upload({
             aria-label={label}
             multiple={multiple}
             disabled={pending}
-            title={multiple ? 'Choose or drop files' : 'Choose or drop a file'}
+            title={
+              multiple
+                ? 'Choose or drop files up to 12 MB each'
+                : 'Choose or drop a file up to 12 MB'
+            }
             onDragOver={(e) => {
               e.preventDefault()
               if (!e.currentTarget.matches(':disabled')) drag(true)
@@ -221,9 +224,9 @@ export function Upload({
             }}
           />
         </label>
-        {(!compact || progress) && (
+        {progress && (
           <span role="status" className="qa-micro">
-            {progress || 'Or drop here · 12 MB per file'}
+            {progress}
           </span>
         )}
         {!pending && alternative}
@@ -387,7 +390,8 @@ export function Lookup({
   const { auth, origin } = useDesk()
   const [query, set] = useState(initial ?? '')
   const [space, setSpace] = useState('')
-  const [provider, choose] = useState<Discovery['source']>('Confluence')
+  type Provider = Discovery['source'] | 'Uploaded files'
+  const [provider, choose] = useState<Provider>('Confluence')
   const [rows, results] = useState<RecordInfo[]>([])
   const [detail, view] = useState<Ref>()
   const [source, info] = useState<string>()
@@ -409,7 +413,7 @@ export function Lookup({
     after?: string,
     attachment?: RecordInfo,
     graph?: Ref,
-    storage = false,
+    storage = provider === 'Uploaded files',
     related = false,
   ) {
     if (!after) clear()
@@ -423,6 +427,7 @@ export function Lookup({
         info(v.results.length ? '' : 'No attachments on this page.')
         return
       }
+      if (provider === 'Uploaded files') return
       let follow = graph
       if (!graph && provider === 'Confluence' && isPageCandidate(query)) {
         const id = pageIdentity(query, origin)
@@ -452,12 +457,7 @@ export function Lookup({
       results((prev) => (after ? [...prev, ...options] : options))
       next(d.after)
       show(d.issue || '')
-      info(
-        d.source +
-          ' · ' +
-          new Date(d.checkedAt).toLocaleTimeString() +
-          (options.length ? '' : ' · No matching records in these results'),
-      )
+      info(options.length ? '' : 'No matching records.')
     })
   }
   if (detail)
@@ -477,13 +477,15 @@ export function Lookup({
           disabled={pending}
           value={provider}
           set={(v) => {
-            choose(v as Discovery['source'])
+            choose(v as Provider)
             clear()
+            if (v === 'Uploaded files') find(undefined, undefined, undefined, true)
           }}
           choices={[
             'Confluence',
             ...(onlyPage || confluenceOnly ? [] : ['Jira']),
             ...(start ? ['Teamwork Graph'] : []),
+            ...(academic(auth.roles) && !onlyPage ? ['Uploaded files'] : []),
           ].map((v) => ({ id: v, name: v }))}
         />
         {provider === 'Confluence' && (
@@ -506,46 +508,40 @@ export function Lookup({
         </Note>
       ) : null}
       <Feedback error={spaces.error} />
-      <div className="ky-inline">
-        {provider !== 'Teamwork Graph' && (
-          <Text
-            label={provider === 'Jira' ? 'Work item text' : 'Search, page ID or page address'}
-            set={(v) => {
-              set(v)
-              clear()
-            }}
-            value={query}
-            maxLength={600}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') find()
-            }}
-          />
-        )}
-        <Btn disabled={pending} onClick={() => find()}>
-          <Search />
-          {provider === 'Teamwork Graph' ? 'Follow links' : 'Search'}
-        </Btn>
-        {provider === 'Confluence' && isPageCandidate(query) && (
-          <Btn
-            className="qa-lean"
-            disabled={pending}
-            onClick={() => find(undefined, undefined, undefined, false, true)}
-          >
-            <GitFork />
-            Find related
+      {provider !== 'Uploaded files' && (
+        <div className="ky-inline">
+          {provider !== 'Teamwork Graph' && (
+            <Text
+              label={provider === 'Jira' ? 'Work item text' : 'Search, page ID or page address'}
+              set={(v) => {
+                set(v)
+                clear()
+              }}
+              value={query}
+              maxLength={600}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') find()
+              }}
+            />
+          )}
+          <Btn disabled={pending} onClick={() => find()}>
+            <Search />
+            {provider === 'Teamwork Graph' ? 'Follow links' : 'Search'}
           </Btn>
-        )}
-        {academic(auth.roles) && !onlyPage && (
-          <Btn
-            className="qa-lean"
-            disabled={pending}
-            onClick={() => find(undefined, undefined, undefined, true)}
-          >
-            <LockKeyhole /> Restricted uploads
-          </Btn>
-        )}
-      </div>
-      {folder && (
+          {provider === 'Confluence' && isPageCandidate(query) && (
+            <Btn
+              className="qa-lean"
+              disabled={pending}
+              onClick={() => find(undefined, undefined, undefined, false, true)}
+            >
+              <GitFork />
+              Find related
+            </Btn>
+          )}
+        </div>
+      )}
+      {provider === 'Uploaded files' && error && <Btn onClick={() => find()}>Try again</Btn>}
+      {folder && provider !== 'Uploaded files' && (
         <div className="ky-space">
           <span className="qa-em">{folder.title}</span>
           <Btn className="qa-lean" onClick={() => find()}>

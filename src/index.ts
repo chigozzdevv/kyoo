@@ -18,6 +18,7 @@ import { sharedCalendarMethods } from './server/sharedCalendar'
 import { sourceMethods } from './server/sources'
 import { standardMethods } from './server/standards'
 import { taskMethods } from './server/tasks'
+import { templateMethods } from './server/templateSources'
 import { workspace } from './server/workspace'
 
 export { garbage, upgrade } from './server/database'
@@ -36,6 +37,7 @@ const methods = {
   ...impactMethods,
   ...migrationMethods,
   ...standardMethods,
+  ...templateMethods,
   ...requestMethods,
   ...replies,
   ...taskMethods,

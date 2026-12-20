@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { mapped } from '../forms/templates'
 import { current, present, readSource, verifyCurrent } from '../integrations/sources'
 import { academic, key, today } from '../shared/access'
 import { compare, editionDelta, type StandardChanges, standardChanges } from '../shared/changes'
@@ -129,6 +130,7 @@ export const standardMethods = {
         )
       : []
     const cards = await manyCards(c, activeReviews)
+    const original = builtin && academic(c.roles) ? mapped(ed)?.official : undefined
     const history = ed.private ? await c.store.history('edition', ed.id) : []
     return {
       ed,
@@ -136,6 +138,8 @@ export const standardMethods = {
       latest: head.rev,
       history,
       activeReviews: cards,
+      templateSource:
+        original && ed.sources.find((s) => s.sha === original.sha && s.url === original.url)?.id,
       stale: sourcesOf(ed).some((p) => can(p).stale),
     }
   }),

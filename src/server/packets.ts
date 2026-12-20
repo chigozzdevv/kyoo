@@ -16,7 +16,9 @@ import { type Active, active, endpoint, mutation } from './context'
 import { acceptedProofs } from './coverage'
 import { stamp } from './decisions'
 import type { Revision } from './journal'
+import { requireOriginal } from './original'
 import { detail, loadReview, manyCards, reviewer } from './reviews'
+import { availableOriginal } from './templateSources'
 
 export const packetInput = { id: key, ...mutation }
 export const claim = async (c: Active, p: { id: string; version: number }, closed = false) => {
@@ -251,6 +253,11 @@ export const packetMethods = {
         ? { r: (await loadReview(c, p.id, existing.data.review)).data, p: existing.data }
         : undefined
       const next = freeze(row, c.cfg.name, previous)
+      const template = mapped(row.data.edition)
+      if (!previous && template && next.mapping?.id === template.id) {
+        const linked = await availableOriginal(c, template)
+        if (linked.proof) next.blank = linked.proof
+      }
       ensure((await loadReview(c, p.id)).version === row.version, changed, 'changed')
       const result = await c.store.append(
         'submission',
@@ -286,11 +293,7 @@ export const packetMethods = {
       const raw = await rawSource(c, p.source)
       const proof = raw.proof
       if (p.original) {
-        ensure(
-          t?.official && proof.kind === 'file' && t.official.sha === proof.sha,
-          'Choose the original, unchanged questionnaire for this edition.',
-        )
-        info.blank = proof
+        info.blank = requireOriginal(t, proof)
         revise(info)
       } else {
         mayDecide(c, c.cfg.separate, raw.author)

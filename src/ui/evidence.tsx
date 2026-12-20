@@ -183,7 +183,7 @@ export function FileRows({
                 i.kind === 'calendar'
                   ? evidenceLabel(i)
                   : i.course?.code || i.period || (i.options[0] ? labelAt(i.options[0].proof) : ''),
-                issues ? gapDescription(i) : '',
+                issues && gapDescription(i) !== i.status ? gapDescription(i) : '',
               ]
                 .filter(Boolean)
                 .join(' · ')}

@@ -10,12 +10,13 @@ export class Sheets {
   private wide = false
   private title = ''
   private margin = 40
+  private inset = 0
   private get page() {
     ensure(this.current, 'Select the section first.')
     return this.current
   }
   private get bottom() {
-    return this.page.getHeight() - 55
+    return this.page.getHeight() - 55 - this.inset
   }
   private get width() {
     return this.page.getWidth() - 2 * this.margin
@@ -27,7 +28,9 @@ export class Sheets {
   get number() {
     return this.paper.index(this.page)
   }
-  begin(title: string, landscape = false) {
+  begin(title: string, landscape = false, appendix = false) {
+    this.margin = appendix ? 74 : 40
+    this.inset = appendix ? 49 : 0
     this.title = title
     this.wide = landscape
     this.newPage(false)
@@ -37,19 +40,34 @@ export class Sheets {
     const p = paper.add(this.wide)
     this.current = p
     ensure(
-      paper.fit(p, [margin, 27, this.width, 19], this.heading, { size: 10, blue: true }),
+      paper.fit(p, [margin, 27 + this.inset, this.width, 19], this.heading, {
+        size: 10,
+        blue: true,
+      }),
       'Shorten the document heading.',
     )
-    paper.line(p, margin, 49, p.getWidth() - margin, 49)
+    paper.line(p, margin, 49 + this.inset, p.getWidth() - margin, 49 + this.inset)
     const heading = this.title + (continued ? ' (continued)' : '')
-    this.top = 61
+    this.top = 61 + this.inset
     for (const line of paper.wrap(heading, this.width, 16)) {
       paper.print(p, line, margin, this.top, 16)
       this.top += 22
     }
     this.top += 10
-    paper.line(p, margin, p.getHeight() - 42, p.getWidth() - margin, p.getHeight() - 42)
-    paper.print(p, 'Page ' + this.number, p.getWidth() - 92, p.getHeight() - 35, 9)
+    paper.line(
+      p,
+      margin,
+      p.getHeight() - 42 - this.inset,
+      p.getWidth() - margin,
+      p.getHeight() - 42 - this.inset,
+    )
+    paper.print(
+      p,
+      'Page ' + this.number,
+      p.getWidth() - margin - 55,
+      p.getHeight() - 35 - this.inset,
+      this.inset ? 10 : 9,
+    )
   }
   private space(height: number) {
     if (this.top + height > this.bottom) this.newPage()
@@ -82,10 +100,16 @@ export class Sheets {
         return m > 60 ? 2.2 : m > 20 ? 1.65 : m > 9 ? 1.2 : 1
       })
     const total = w.reduce((s, n) => s + n, 0)
-    const widths = w.map((v) => Math.max(33, this.width * (v / total)))
-    const over = widths.reduce((n, x) => n + x, 0) / this.width
-    for (let i = 0; i < widths.length; i++) widths[i] /= over
     const size = head.length > 7 ? 8.5 : 9.5
+    const minimum = head.map((h) =>
+      Math.max(32, ...h.split(/\s/).map((word) => paper.width(word, size) + 11)),
+    )
+    const widthLeft = this.width - minimum.reduce((n, x) => n + x, 0)
+    const widths = w.map((v, i) =>
+      widthLeft >= 0
+        ? minimum[i] + (widthLeft * v) / total
+        : (minimum[i] * this.width) / (this.width - widthLeft),
+    )
     const lineHeight = size * 1.38
     const wrap = (row: string[]) => row.map((s, j) => paper.wrap(s, widths[j] - 10, size))
     const header = wrap(head)
@@ -150,8 +174,8 @@ export class Sheets {
       return
     }
     const cols = f.columns ?? []
-    const headings = ['No.', ...cols.map((c) => c.title)]
     for (const group of groups(f, calculated(f, a.rows))) {
+      const headings = ['No.', ...cols.map((c) => c.title)]
       if (group.name) this.titleLine(group.name)
       const rows = group.rows.map((r, i) => [
         String(i + 1),
@@ -164,7 +188,7 @@ export class Sheets {
       }
       const limit = 12
       for (let i = 1; i < headings.length; i += limit - 1) {
-        const take = (r: string[]) => [r[0], ...r.slice(i, i + limit - 1)]
+        const take = (r: string[]) => [r[0] || (i > 1 ? 'Total' : ''), ...r.slice(i, i + limit - 1)]
         if (i > 1) this.titleLine(f.title + ' (remaining columns)')
         this.tabular(take(headings), rows.map(take), f.id)
       }

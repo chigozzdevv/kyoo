@@ -330,6 +330,8 @@ function App() {
       if (document.activeElement === before || document.activeElement === document.body) {
         heading.setAttribute('tabindex', '-1')
         heading.focus({ preventScroll: true })
+        // Confluence may be the scrolling container outside the Forge iframe.
+        heading.closest('main')?.scrollIntoView({ block: 'start' })
       }
       return true
     }

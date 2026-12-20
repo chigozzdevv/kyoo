@@ -648,7 +648,7 @@ export function Summary({
                   <Card
                     key={c.id}
                     title={c.rule.title}
-                    sub={info}
+                    sub={active && !task && c.status === 'Not checked' ? undefined : info}
                     icon={
                       <BoxIcon
                         icon={Icon}

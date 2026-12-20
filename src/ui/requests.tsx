@@ -253,25 +253,33 @@ function InboxPage({ tasks }: { tasks: ReturnType<typeof useTasks> }) {
       {categories.map(([name, match]) => {
         const rows = list.filter(match)
         if (!rows.length) return null
-        return (
+        const group = (
+          <div key={name} className="qa-ruleline">
+            {rows.map((t) => (
+              <Btn key={t.id} to={route(t)} className="qa-cardrow qa-taskrow">
+                <BoxIcon
+                  icon={t.pending ? Inbox : closed(t) ? Check : Clock3}
+                  tone={t.pending ? 'info' : closed(t) ? 'ok' : 'grey'}
+                />
+                <Pair title={t.name + ' · ' + t.rule} sub={staff ? detail(t) : t.requestKey} />
+                <span className="qa-taskfacts">
+                  <span className="qa-filecount">{status(t)}</span>
+                  {!closed(t) && <span className="qa-rowdate">{due(t)}</span>}
+                </span>
+                <Chevron />
+              </Btn>
+            ))}
+          </div>
+        )
+        return name === 'Closed' && tasks.count > 0 ? (
+          <details key={name} className="ky-detail">
+            <summary>Closed requests ({rows.length})</summary>
+            {group}
+          </details>
+        ) : (
           <section key={name} className="qa-block">
             <h2>{name}</h2>
-            <div className="qa-ruleline">
-              {rows.map((t) => (
-                <Btn key={t.id} to={route(t)} className="qa-cardrow qa-taskrow">
-                  <BoxIcon
-                    icon={t.pending ? Inbox : closed(t) ? Check : Clock3}
-                    tone={t.pending ? 'info' : closed(t) ? 'ok' : 'grey'}
-                  />
-                  <Pair title={t.name + ' · ' + t.rule} sub={staff ? detail(t) : t.requestKey} />
-                  <span className="qa-taskfacts">
-                    <span className="qa-filecount">{status(t)}</span>
-                    {!closed(t) && <span className="qa-rowdate">{due(t)}</span>}
-                  </span>
-                  <Chevron />
-                </Btn>
-              ))}
-            </div>
+            {group}
           </section>
         )
       })}
@@ -578,7 +586,8 @@ function Reply({ data: d, reload }: Props) {
   const [preview, show] = useState<Ref>()
   const { run, error, pending: saving } = useAction()
   const pending = saving || uploading
-  const prepared = d.items.filter((i) => i.ready && i.draft)
+  const outstanding = d.items.filter((i) => i.ready)
+  const prepared = outstanding.filter((i) => i.draft)
   const waiting = d.items.filter((i) => !i.ready)
   const release = useProtect(note !== d.draftNote || pending || !!editing)
   const save = (item?: string, file?: RecordInfo) =>
@@ -608,8 +617,8 @@ function Reply({ data: d, reload }: Props) {
       {d.note && <Note icon={MessageSquare}>{d.note}</Note>}
       <fieldset className="qa-block ky-reply" disabled={pending}>
         <legend className="ky-sr">Requested files</legend>
-        {d.items
-          .filter((i) => i.ready && (!editing || editing === i.need.id))
+        {outstanding
+          .filter((i) => !editing || editing === i.need.id)
           .map((i) => {
             const id = i.need.id
             const feedback = i.rounds.at(-1)?.review?.reason
@@ -764,7 +773,9 @@ function Reply({ data: d, reload }: Props) {
               ? 'Send first 30 files'
               : prepared.length
                 ? 'Send ' + unit(prepared.length, 'file')
-                : 'Send files'}
+                : outstanding.length === 1
+                  ? 'Send file'
+                  : 'Send files'}
           </Next>
         </Footer>
       )}
@@ -1062,34 +1073,37 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
         </Footer>
       )}
       {d.staff && (
-        <div className="ky-options">
-          {i.original && (
-            <Btn className="qa-lean" onClick={() => show(i.original?.proof)}>
-              Original file
+        <details className="ky-detail">
+          <summary>Related records</summary>
+          <div className="ky-options">
+            {i.original && (
+              <Btn className="qa-lean" onClick={() => show(i.original?.proof)}>
+                Original file
+              </Btn>
+            )}
+            {i.original?.duplicateOf && (
+              <Btn className="qa-lean" onClick={() => show(i.original?.duplicateOf)}>
+                Compare duplicate
+              </Btn>
+            )}
+            {i.basis && (
+              <Btn className="qa-lean" onClick={() => show(i.basis?.proof)}>
+                Timetable
+              </Btn>
+            )}
+            <Btn
+              className="qa-lean"
+              to={t.purpose ? toReview(t) : toReview(t) + '/item/' + i.need.id}
+            >
+              {t.purpose === 'support' ? 'View submission' : 'View finding'}
             </Btn>
-          )}
-          {i.original?.duplicateOf && (
-            <Btn className="qa-lean" onClick={() => show(i.original?.duplicateOf)}>
-              Compare duplicate
-            </Btn>
-          )}
-          {i.basis && (
-            <Btn className="qa-lean" onClick={() => show(i.basis?.proof)}>
-              Timetable
-            </Btn>
-          )}
-          <Btn
-            className="qa-lean"
-            to={t.purpose ? toReview(t) : toReview(t) + '/item/' + i.need.id}
-          >
-            {t.purpose === 'support' ? 'View submission' : 'View finding'}
-          </Btn>
-          {!t.purpose && (
-            <Btn className="qa-lean" to={toReview(t) + '/source'}>
-              <BookOpen /> Requirement
-            </Btn>
-          )}
-        </div>
+            {!t.purpose && (
+              <Btn className="qa-lean" to={toReview(t) + '/source'}>
+                <BookOpen /> Requirement
+              </Btn>
+            )}
+          </div>
+        </details>
       )}
       {timeline && (
         <details className="ky-detail">

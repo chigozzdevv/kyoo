@@ -41,7 +41,7 @@ export function unfinished(s: Review) {
     'changed',
   )
 }
-export function guardMatch(r: Review, check: Check, item: Expected, proof: Proof) {
+export function guardMatch(r: Review, check: Check, item: Expected, proof: Pick<Proof, 'sha'>) {
   if (!['exam', 'calendar'].includes(item.kind)) return
   const used = check.items.some(
     (i) => i.id !== item.id && accepted(i).some((c) => c.proof.sha === proof.sha),

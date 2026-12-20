@@ -92,6 +92,9 @@ export type Work = {
   items: string[]
   jira?: JobLink
   phase: 'creating' | 'open' | 'closing' | 'closed' | 'withdrawn'
+  needs: import('./work').Need[]
+  project?: string
+  issueType?: string
   rounds: Round[]
   withdrawn?: AccountProof
   confirmedAt?: number

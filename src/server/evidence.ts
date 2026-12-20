@@ -52,7 +52,8 @@ const result = (
   points: string[] = [],
   location = 'Document',
 ): Assessment => ({ result, reason, points, location })
-const issue = (s: SourceData) =>
+export type Content = Pick<SourceData, 'document'>
+const issue = (s: Content) =>
   result(
     'unreadable',
     s.document.issue || 'The record has no readable text. Request an accessible copy.',
@@ -77,7 +78,7 @@ function parseLabels(t: string) {
   }
   return { labels, multiple }
 }
-export function paperDetails(s: SourceData) {
+export function paperDetails(s: Content) {
   const top = s.document.parts.find((t) => t.trim()) || ''
   const header = top.slice(0, 2100)
   const { labels: q, multiple } = parseLabels(header)
@@ -139,7 +140,7 @@ function examTitle(o: Offering) {
   return o.code + ' · ' + o.name + ' · ' + o.session + ' · ' + o.semester
 }
 export function evaluatePaper(
-  s: SourceData,
+  s: Content,
   o: Offering,
   p: Programme,
   details = paperDetails(s),
@@ -303,7 +304,7 @@ export function possiblyRelevant(rule: Rule, item: Expected, s: SourceData) {
 export function assess(
   rule: Rule,
   item: Expected,
-  s: SourceData,
+  s: Content,
   p?: Programme,
   q?: Paper,
 ): Assessment {

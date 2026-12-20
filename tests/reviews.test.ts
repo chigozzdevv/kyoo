@@ -4,9 +4,18 @@ import { card, coverage, visibleCheck, visibleItem } from '../src/server/coverag
 import { acceptEvidence, approveCheck } from '../src/server/decisions'
 import { evaluatePaper, matchSource, sessionMarks } from '../src/server/evidence'
 import { knownSessions, reviewKey, structure, validateScope } from '../src/server/expectations'
+import {
+  checkClosure,
+  proposeWork,
+  respond,
+  sendBack,
+  validateResponse,
+  withdrawWork,
+} from '../src/server/workflow'
 import { type DirectoryRow, details, type Offering } from '../src/shared/directory'
 import { type Expected, pickDecision, type Review } from '../src/shared/review'
 import { baseRef, type Ref, revKey, type SourceData, type Viewable } from '../src/shared/source'
+import { stage } from '../src/shared/work'
 import { nuc } from '../src/standards/nuc'
 
 const source = (id: number, title: string, body: string, version = 1): SourceData => {
@@ -237,5 +246,101 @@ describe('Verified paper matching', () => {
       ),
     ).toThrow()
     expect(visibleItem(item, can).status).toBe('For review')
+  })
+})
+
+describe('Request lifecycle on real evidence decisions', () => {
+  const user = { actor: 'exams', roles: ['contributor' as const] }
+  const lead = { actor: 'lead', roles: ['lead' as const] }
+  function start() {
+    const a = papers()
+    const { r, p } = a
+    const wrong = coverage(r, can, p)[0].items.filter((i) => i.status === 'Wrong file')
+    const items = wrong.map((i) => i.id)
+    const payload = { assigned: user.actor, items, check: 'exam', due: '2027-03-03', note: '' }
+    const w = proposeWork(r, 'review', payload, 'planner', 'op', can, p)
+    expect(stage(w)).toEqual('Waiting for Jira')
+    w.jira = { id: '10', key: 'P-1', project: 'P' }
+    w.phase = 'open'
+    return { ...a, items, w, payload }
+  }
+  it('never sends original filenames, source IDs, incorrect years or programme contacts in department tasks', () => {
+    const { w } = start()
+    expect(w.needs[0].reason).toMatch(/duplicate/)
+    expect(w.needs[1].reason).toMatch(/session/)
+    expect(JSON.stringify(w.needs)).not.toMatch(
+      /2020|att3|File |proof|author|sha|basis|href|timetables|actor/,
+    )
+  })
+  it('blocks overlapping work, a response from the wrong account and wrong content before writing', () => {
+    const { r, p, items, w, payload, rows } = start()
+    expect(() => proposeWork(r, 'review', payload, 'planner', 'second', can, p)).toThrow(
+      /open request/,
+    )
+    expect(() =>
+      validateResponse(
+        r,
+        w,
+        items[0],
+        { actor: 'visitor', roles: user.roles },
+        source(201, 'exam.pdf', body(rows[0])),
+      ),
+    ).toThrow()
+    expect(() =>
+      validateResponse(r, w, items[0], user, source(201, 'exam.pdf', body(rows[1]))),
+    ).toThrow(/paper/)
+    expect(() =>
+      validateResponse(
+        r,
+        w,
+        items[1],
+        user,
+        source(202, filename(rows[1]), body({ ...rows[1], session: '2019/20' })),
+      ),
+    ).toThrow(/2019/)
+    expect(w.rounds).toHaveLength(0)
+  })
+  it('accepts one, returns the other, preserves history and only closes after the new version is accepted', () => {
+    const { r, p, items, w, rows } = start()
+    const first = source(121, 'one.pdf', body(rows[0]))
+    const second = source(122, 'two.pdf', body(rows[1]) + '\nDraft')
+    const final = source(122, 'two.pdf', body(rows[1]), 2)
+    const accept = (id: string, file: SourceData, actor = reviewer) =>
+      acceptEvidence(
+        r,
+        'exam',
+        [{ id, matches: [revKey(file.ref)], reason: 'Verified the current version', checks: [] }],
+        actor,
+        true,
+        can,
+        p,
+        w,
+      )
+    respond(r, w, items[0], user, first, 'Part 1')
+    expect(stage(w)).toBe('Part received')
+    expect(() => accept(items[0], first, { ...reviewer, actor: user.actor })).toThrow(/different/)
+    accept(items[0], first)
+    expect(checkClosure(w)).toBe(false)
+    respond(r, w, items[1], user, second, 'Part 2')
+    expect(() => respond(r, w, items[1], user, second, 'Repeated')).toThrow(/response/)
+    sendBack(r, w, items[1], reviewer, true, 'Please send final')
+    expect(stage(w)).toBe('Changes requested')
+    expect(() => respond(r, w, items[1], user, second, 'Repeated')).toThrow(/same copy/)
+    respond(r, w, items[1], user, final, 'Final')
+    expect(() => accept(items[1], second)).toThrow(/exact/)
+    accept(items[1], final)
+    expect(checkClosure(w)).toBe(true)
+    expect(stage(w)).toBe('Closing')
+    expect(w.rounds.map((x) => x.review?.decision)).toEqual(['accepted', 'returned', 'accepted'])
+    expect(w.rounds.map((x) => x.proof.version)).toEqual([1, 1, 2])
+    expect(coverage(r, can, p)[0].count).toBe(2)
+  })
+  it('keeps a withdrawn gap unapproved and names the decision maker', () => {
+    const { r, w, p } = start()
+    expect(() => withdrawWork(r, w, user, 'no access')).toThrow()
+    withdrawWork(r, w, lead, 'The office has changed')
+    expect(w.phase).toBe('closing')
+    expect(w.withdrawn?.actor).toBe(lead.actor)
+    expect(coverage(r, can, p)[0].count).toBe(0)
   })
 })

@@ -317,6 +317,7 @@ export const answerMethods = {
       })
       const proposed = await assist(
         c,
+        p.op,
         'answer-2',
         proofs,
         'Summarise only documented observations for the field ' +

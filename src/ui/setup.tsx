@@ -1,6 +1,7 @@
 import { ArrowUpRight, Check, Plus, ShieldCheck, TriangleAlert } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import {
+  dailyModelLimit,
   type Person,
   type Role,
   roleLabels,
@@ -538,6 +539,20 @@ function Configure({ data: initial }: { data: Output<'setup'> }) {
         <Tick checked={cfg.ai} set={(ai) => update({ ai })}>
           Allow approved records to be processed by Forge-hosted AI
         </Tick>
+        <span className="qa-hint">
+          Atlassian bills for each model request. Kyoo limits this installation to {dailyModelLimit}{' '}
+          attempts per UTC day. Reading sources and entering answers manually use no AI.{' '}
+          <Btn
+            className="qa-lean"
+            onClick={() =>
+              void external(
+                'https://developer.atlassian.com/platform/forge/runtime-reference/forge-llms-api-pricing/',
+              )
+            }
+          >
+            Forge AI pricing <ArrowUpRight />
+          </Btn>
+        </span>
         <Input
           label="Registered Teamwork Graph query key, if configured"
           value={cfg.graphQuery}

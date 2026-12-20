@@ -198,7 +198,7 @@ export const standardMethods = {
       const source = extractClauses(s.document)
       const batch = p.ai && c.cfg.ai ? standardPassages(s.document.parts) : undefined
       const model = batch
-        ? await assist(c, 'rules-v2', [s.proof], helper, batch, (v) =>
+        ? await assist(c, p.op, 'rules-v2', [s.proof], helper, batch, (v) =>
             verifiedSuggestions({ parts: batch.map((x) => x.text) }, v),
           )
         : undefined

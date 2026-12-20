@@ -1,4 +1,5 @@
 import { z } from 'zod'
+export const dailyModelLimit = 16
 export const roleLabels = {
   lead: 'Academic Planning',
   reviewer: 'Academic reviewer',

@@ -62,13 +62,15 @@ export function proposeWork(
   openReview(r)
   unfinished(r)
   const { check } = checkFor(r, p.check)
-  ensure(!check.exception && !check.approved, 'Reopen this requirement before requesting changes.')
+  ensure(!check.exception, 'Restore this requirement before requesting changes.')
   ensure(
     p.items.length && p.items.length === distinct(p.items).length,
     'Select each missing item once.',
   )
   const view = visibleCheck(r, check, can, programme)
   ensure(!view.reason, 'Update the baseline before requesting evidence.')
+  ensure(view.status !== 'Approved', 'Reopen this requirement before requesting changes.')
+  if (check.approved) delete check.approved
   const needs = p.items.map((id) => {
     ensure(
       !activeRequest(r, id),

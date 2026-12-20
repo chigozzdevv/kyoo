@@ -1,10 +1,11 @@
 import { CircleCheck, Files, FileText, FolderClosed } from 'lucide-react'
 import { filingLabel } from '../shared/delivery'
+import { followPath } from '../shared/follow'
 import { description } from '../shared/review'
-import { type PacketCard, submissionPath } from '../shared/submission'
+import type { PacketCard } from '../shared/submission'
 import { call, Loading, useDesk, useLoad } from './client'
 import { FlowPage, Group, Heading } from './packet'
-import { Btn, Chevron, NewReview, Note, Pair } from './parts'
+import { Btn, Chevron, date, NewReview, Note, Pair } from './parts'
 
 export async function allSubmissions() {
   const items: PacketCard[] = []
@@ -36,10 +37,16 @@ export function SubmissionList() {
               const chip = direct ? (r.code === 'NUC' ? 'Review form' : 'Review report') : d.state
               const extra = filingLabel(
                 description(r),
-                d.next ?? (direct ? d.state : r.cycle.includes(r.edition) ? '' : r.edition),
+                d.next
+                  ? date(d.next)
+                  : direct
+                    ? d.state
+                    : r.cycle.includes(r.edition)
+                      ? ''
+                      : r.edition,
               )
               return (
-                <Btn key={r.id} className="qa-workrow qa-filerow" to={submissionPath(r.id)}>
+                <Btn key={r.id} className="qa-workrow qa-filerow" to={followPath(r.id, d.stage)}>
                   <Icon />
                   <Pair title={r.name} sub={extra} row />
                   <span className={'qa-filelabel' + (direct ? ' fx-go' : '')}>{chip}</span>

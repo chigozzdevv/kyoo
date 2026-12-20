@@ -11,6 +11,7 @@ import {
 import { useState } from 'react'
 import { questions } from '../forms/schema'
 import { templateFor } from '../forms/templates'
+import { followPath } from '../shared/follow'
 import { requestPath, reviewPath } from '../shared/review'
 import { type PacketInfo, signPath, submissionPath } from '../shared/submission'
 import { FileRows, officerName } from './approval'
@@ -106,7 +107,10 @@ export function Filed({ p }: { p: PacketInfo }) {
           )}
           {p.changed > 0 && (
             <Note icon={History}>
-              A newer revision may affect this review. The filed records remain unchanged.
+              A newer revision may affect this review. The filed records remain unchanged.{' '}
+              <Btn className="qa-lean" to={base + '/inspection/supplements'}>
+                Review supplements
+              </Btn>
             </Note>
           )}
         </>
@@ -114,7 +118,11 @@ export function Filed({ p }: { p: PacketInfo }) {
       <Internal p={p} />
       <Footer>
         <span className="qa-micro">Filed copy · Locked</span>
-        <Btn to="submissions">Done</Btn>
+        {r && guide ? (
+          <Next to={followPath(p.id, p.stage)}>Go to {p.stage.toLowerCase()}</Next>
+        ) : (
+          <Btn to="submissions">Done</Btn>
+        )}
       </Footer>
     </>
   )

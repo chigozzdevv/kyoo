@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { templateFor } from '../forms/templates'
 import { CheckFiles, Reopen, ReviewPdf } from './approval'
 import { call, Loading, useDesk, useLoad } from './client'
@@ -10,11 +11,20 @@ import { Btn } from './parts'
 import { Reader } from './reader'
 import { SubmissionList } from './submissionList'
 
+const AfterFiling = lazy(() => import('./afterFiling').then((x) => ({ default: x.AfterFiling })))
 function Detail({ p, reload }: Flow) {
   const { path } = useDesk()
   const page = path[2]
   const t = templateFor(p.template)
   const props = { p, reload }
+  if (p.review.submitted && ['inspection', 'follow-up', 'outcome'].includes(page))
+    return (
+      <FlowPage kind="qa-case">
+        <Suspense fallback={<span role="status">Opening review…</span>}>
+          <AfterFiling {...props} />
+        </Suspense>
+      </FlowPage>
+    )
   if (page === 'form' && t) return <Reader {...props} t={t} />
   function view() {
     switch (page) {

@@ -24,7 +24,13 @@ import {
   withdrawWork,
 } from '../src/server/workflow'
 import { type DirectoryRow, details, type Offering } from '../src/shared/directory'
-import { batchRows, type Expected, pickDecision, type Review } from '../src/shared/review'
+import {
+  batchRows,
+  type Expected,
+  pickDecision,
+  type Review,
+  reviewTarget,
+} from '../src/shared/review'
 import { baseRef, type Ref, revKey, type SourceData, type Viewable } from '../src/shared/source'
 import { stage } from '../src/shared/work'
 import { nuc } from '../src/standards/nuc'
@@ -180,6 +186,22 @@ describe('Review scope', () => {
   })
 })
 describe('Verified paper matching', () => {
+  it('opens a single reviewable file directly but keeps requests and sign-off separate', () => {
+    const { r, p } = schedule()
+    r.selected = ['ug-2']
+    r.checks = structure(r, p)
+    const record = source(186, 'Student handbook.pdf', 'Student handbook')
+    matchUpload(r, record)
+    const c = coverage(r, () => ({ record }), p)[0]
+    const base = 'checklists/current'
+    const rule = base + '/ug-2'
+    const [item] = c.items
+    expect(reviewTarget(base, c)).toBe(rule + '/item/' + item.id)
+    expect(reviewTarget(base, { ...c, items: [{ ...item, work: 'active' }] })).toBe(rule)
+    expect(reviewTarget(base, { ...c, items: [item, item] })).toBe(rule)
+    expect(reviewTarget(base, { ...c, count: 1, status: 'For review' })).toBe(rule)
+    expect(reviewTarget(base, { ...c, status: 'Changed' })).toBe(rule)
+  })
   it('routes labelled evidence to its own requirement without approving or multiplying matches', () => {
     const { r, p } = schedule()
     r.selected = ['ug-1', 'ug-2']

@@ -27,6 +27,7 @@ import {
   type ReviewCard,
   requestPath,
   reviewPath,
+  reviewTarget,
   rulePath,
 } from '../shared/review'
 import { baseRef, fileLabel, type RecordInfo, revKey } from '../shared/source'
@@ -486,16 +487,12 @@ export function Progress({ r, reload }: { r: ReviewView; reload: () => void }) {
               Run a search with your own source permissions to see the coverage.
             </p>
           )}
-          {s?.mine && (
-            <p className="qa-hint">
-              {unit(s.processed, 'record')} processed. A record found in several searches is read
-              once.
-            </p>
-          )}
+          {s?.mine && <p className="qa-hint">{unit(s.processed, 'distinct record')} checked</p>}
           {s?.coverage.map((x) => (
             <p className="qa-hint" key={[x.source, x.issue, x.failed].join('-')}>
-              {x.source} · {x.count} {x.issue ? 'affected' : x.count === 1 ? 'result' : 'results'} ·{' '}
-              {new Date(x.at).toLocaleTimeString()} {x.issue && ' · ' + x.issue}
+              {x.source === 'Restricted uploads' ? 'Uploaded files' : x.source} · {x.count}{' '}
+              {x.issue ? 'affected' : x.count === 1 ? 'result' : 'results'}
+              {x.issue && ' · ' + x.issue}
             </p>
           ))}
           {s?.unchecked ? (
@@ -720,19 +717,22 @@ export function Summary({
                 const task = r.work.find(
                   (w) => w.check === c.id && ['creating', 'open', 'closing'].includes(w.phase),
                 )
-                const info = task
-                  ? who(r, task.assigned) + ' · Due ' + date(task.due)
-                  : c.rule.method === 'exam'
-                    ? c.count
-                      ? c.count + ' of ' + unit(c.items.length, 'paper') + ' accepted'
-                      : c.matched + ' of ' + unit(c.items.length, 'paper') + ' matched'
-                    : c.count
-                      ? c.count + ' of ' + unit(c.items.length, 'file') + ' accepted'
-                      : c.rule.method === 'calendar'
-                        ? c.items[0]?.missing || unit(c.items.length, 'session')
-                        : c.rule.title === c.rule.proof
-                          ? undefined
-                          : c.rule.proof
+                const info =
+                  label === 'Approved' && c.items.length === 1 && !c.exception
+                    ? undefined
+                    : task
+                      ? who(r, task.assigned) + ' · Due ' + date(task.due)
+                      : c.rule.method === 'exam'
+                        ? c.count
+                          ? c.count + ' of ' + unit(c.items.length, 'paper') + ' accepted'
+                          : c.matched + ' of ' + unit(c.items.length, 'paper') + ' matched'
+                        : c.count
+                          ? c.count + ' of ' + unit(c.items.length, 'file') + ' accepted'
+                          : c.rule.method === 'calendar'
+                            ? c.items[0]?.missing || unit(c.items.length, 'session')
+                            : c.rule.title === c.rule.proof
+                              ? undefined
+                              : c.rule.proof
                 const to =
                   c.status === 'Baseline needed' &&
                   c.items[0]?.missing &&
@@ -741,7 +741,13 @@ export function Summary({
                     ? base + '/scope'
                     : task && !archived && ['Received', 'Requested', 'Returned'].includes(c.status)
                       ? requestPath(s.id, task.id)
-                      : route + '/' + c.id
+                      : !archived &&
+                          !active &&
+                          !task &&
+                          writable(r) &&
+                          auth.roles.includes('reviewer')
+                        ? reviewTarget(route, c)
+                        : route + '/' + c.id
                 const Icon =
                   c.rule.method === 'staff'
                     ? Users

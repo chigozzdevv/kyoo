@@ -310,6 +310,24 @@ export const description = (r: Pick<ReviewCard, 'code' | 'cycle' | 'commission'>
 export const reviewPath = (id: string) => 'checklists/' + id
 export const requestPath = (id: string, work: string) => 'requests/' + id + '/' + work
 export const rulePath = (id: string, k: string) => reviewPath(id) + '/' + k
+export function reviewTarget(base: string, c: PresentedCheck) {
+  const path = base + '/' + c.id
+  const [item] = c.items
+  if (
+    c.items.length !== 1 ||
+    c.reason ||
+    c.exception ||
+    c.approved ||
+    c.count ||
+    !['Needs checking', 'For review'].includes(c.status) ||
+    item.kind !== 'record' ||
+    item.work ||
+    item.missing ||
+    !item.options.length
+  )
+    return path
+  return path + '/item/' + item.id
+}
 export const distinct = <T>(items: T[]) => [...new Set(items)]
 export const examAlternative =
   'The programme has no graduates. Confirm the applicable annual or semester papers and record the basis for the selected periods.'

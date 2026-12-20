@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Download as DownloadIcon } from 'lucide-reac
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { certification } from '../forms/nuc'
 import type { Box } from '../forms/schema'
 import { ensure, Problem } from '../shared/errors'
 import { type Proof, revKey } from '../shared/source'
@@ -221,6 +222,11 @@ export function ComparePdf({
             <ChevronRight />
           </Btn>
         </div>
+        {other && pages >= certification.page && page !== certification.page && (
+          <Btn className="qa-lean" onClick={() => show(certification.page)}>
+            Certification · Page {certification.page}
+          </Btn>
+        )}
         <Download name={name} proof={proof} />
       </div>
       <div className="ky-pdf-compare">

@@ -1,4 +1,5 @@
-import { getDocument } from 'unpdf/pdfjs'
+import { AnnotationMode, getDocument, OPS, type PDFPageProxy } from 'unpdf/pdfjs'
+import { certification } from '../forms/nuc'
 import { cleanDelivery } from '../shared/delivery'
 import { ensure, Problem } from '../shared/errors'
 import { extension } from '../shared/source'
@@ -8,7 +9,83 @@ import { extract, officeParts } from './text'
 function comparable(v: string) {
   return v.normalize('NFKC').replace(/[\s\u00ad\u200b-\u200d]+/gu, '')
 }
-type Shape = { text: string; signature?: string; size: string }
+type Shape = { text: string; signature?: string; size: string; drawing?: string }
+
+// The approved NUC PDF is static. Compare its drawing instructions independently
+// of any annotations. PDF.js creates fresh document prefixes for each load.
+async function pageDrawing(page: PDFPageProxy) {
+  const { fnArray, argsArray } = await page.getOperatorList({
+    annotationMode: AnnotationMode.DISABLE,
+  })
+  return digest(JSON.stringify([fnArray, argsArray]).replace(/"g_d\d+_/g, '"g_doc_'))
+}
+const paint = new Set<number>([
+  OPS.paintImageXObject,
+  OPS.paintInlineImageXObject,
+  OPS.paintImageMaskXObject,
+  OPS.rawFillPath,
+])
+async function checkMark(page: PDFPageProxy) {
+  const marks = await page.getAnnotations()
+  if (!marks.length) return
+  const viewport = page.getViewport({ scale: 1 })
+  for (const a of marks) {
+    ensure(
+      (a.subtype === 'Widget' && a.fieldType === 'Sig') ||
+        a.subtype === 'Ink' ||
+        a.subtype === 'Stamp',
+      'Leave only the officer’s signature on the certification page.',
+    )
+    const [x, y] = viewport.convertToViewportPoint(a.rect[0], a.rect[1])
+    const [u, v] = viewport.convertToViewportPoint(a.rect[2], a.rect[3])
+    ensure(
+      Math.min(x, u) >= certification.left &&
+        Math.max(x, u) <= certification.right &&
+        Math.min(y, v) >= certification.top &&
+        Math.max(y, v) <= certification.bottom &&
+        x !== u &&
+        y !== v,
+      'Place the signature inside the line between Rank and Date on PDF page ' +
+        certification.page +
+        '.',
+    )
+    ensure(
+      !a.actions && !a.oc && cleanDelivery(a.contentsObj?.str ?? ''),
+      'Remove hidden layers, actions and private links from the signature.',
+    )
+  }
+  // An empty field, a hidden widget or a comment cannot serve as a mark.
+  // The officer still has to verify the signer and appearance on both copies.
+  for (const intent of ['display', 'print'] as const) {
+    const { fnArray, argsArray } = await page.getOperatorList({ intent })
+    let printing = false
+    const seen = new Set<string>()
+    let id: string | undefined
+    for (const [i, op] of fnArray.entries()) {
+      const args = argsArray[i]
+      if (op === OPS.beginAnnotation) {
+        printing = false
+        id = args[0]
+      } else if (op === OPS.endAnnotation) {
+        if (id && printing) seen.add(id)
+        id = undefined
+      } else if (
+        id &&
+        (paint.has(op) ||
+          (op === OPS.constructPath && args[0] !== OPS.endPath && args[1]?.[0]?.length > 0) ||
+          (op === OPS.showText && args[0]?.some((g: { unicode?: string }) => g?.unicode?.trim())))
+      )
+        printing = true
+    }
+    ensure(
+      marks.every((a) => seen.has(a.id)),
+      'Use a visible, printable signature on PDF page ' +
+        certification.page +
+        '. Remove blank or hidden fields.',
+    )
+  }
+  return digest(marks.map((a) => [a.subtype, a.rect]))
+}
 export async function staticPdf(bytes: Uint8Array, signature = false) {
   const load = getDocument({
     data: Uint8Array.from(bytes),
@@ -32,27 +109,25 @@ export async function staticPdf(bytes: Uint8Array, signature = false) {
       const page = await doc.getPage(i)
       const viewport = page.getViewport({ scale: 1 })
       const annotations = await page.getAnnotations()
-      const fields = annotations.filter((a) => a.subtype === 'Widget' && a.fieldType === 'Sig')
+      const cert = signature && i === certification.page
       ensure(
-        annotations.every(
-          (a) =>
-            (a.subtype === 'Link' && a.dest && !a.url && !a.unsafeUrl && !a.action) ||
-            (a.subtype === 'Widget' && a.fieldType === 'Sig') ||
-            (signature && i === 59 && ['Ink', 'Stamp'].includes(a.subtype)),
-        ),
-        'Remove comments, external links or editable fields on PDF page ' + i + '.',
+        !(await page.getJSActions()) &&
+          (cert ||
+            annotations.every(
+              (a) =>
+                !signature &&
+                !a.actions &&
+                ((a.subtype === 'Link' && a.dest && !a.url && !a.unsafeUrl && !a.action) ||
+                  (a.subtype === 'Widget' && a.fieldType === 'Sig')),
+            )),
+        'Remove comments, external links or editable fields on PDF page ' +
+          i +
+          '.' +
+          (signature ? ' Sign only on PDF page ' + certification.page + '.' : ''),
       )
       const layer = await page.getTextContent()
-      const all: string[] = [],
-        printed: string[] = []
-      for (const item of layer.items) {
-        if (!('str' in item)) continue
-        all.push(item.str)
-        const x = item.transform[4],
-          y = viewport.height - item.transform[5]
-        if (i !== 59 || !signature || x < 124 || x > 550 || y < 153 || y > 190)
-          printed.push(item.str)
-      }
+      const all: string[] = []
+      for (const item of layer.items) if ('str' in item) all.push(item.str)
       const text = all.join(' ')
       count += text.length
       ensure(count <= 3000000, 'Split this report into smaller files.')
@@ -60,24 +135,15 @@ export async function staticPdf(bytes: Uint8Array, signature = false) {
         cleanDelivery(text) && cleanDelivery(all.join('')),
         'Remove internal workspace addresses from PDF page ' + i + '.',
       )
-      let stamp: string | undefined
-      if (signature && i === 59) {
-        const ops = await page.getOperatorList()
-        stamp = digest([
-          ops.fnArray,
-          ops.argsArray.map((args) => JSON.stringify(args)?.slice(0, 110)),
-          annotations.map((a) => [a.subtype, a.rect]),
-          fields.length,
-        ])
-      }
       if (!text.trim()) {
         const ops = await page.getOperatorList()
         ensure(ops.fnArray.length > 0, 'Page ' + i + ' appears empty. Check the source.')
       }
       pages.push({
-        text: comparable(printed.join('')),
+        text: comparable(all.join('')),
         size: [viewport.width, viewport.height, viewport.rotation].join('x'),
-        signature: stamp,
+        drawing: signature ? await pageDrawing(page) : undefined,
+        signature: cert ? await checkMark(page) : undefined,
       })
       page.cleanup()
     }
@@ -96,15 +162,21 @@ export function compareSigned(source: Shape[], signed: Shape[]) {
   )
   for (const [i, page] of source.entries()) {
     ensure(
-      page.size === signed[i].size && page.text === signed[i].text,
+      page.size === signed[i].size &&
+        page.text === signed[i].text &&
+        page.drawing === signed[i].drawing,
       'Page ' +
         (i + 1) +
-        ' differs from the approved form. Keep the original searchable PDF and sign only the certification line.',
+        ' differs from the approved form. Keep the original searchable PDF and add a signature annotation on page ' +
+        certification.page +
+        ' without flattening or reprinting.',
     )
   }
   ensure(
-    signed[58].signature && source[58].signature !== signed[58].signature,
-    'The certification page is unchanged. Upload the externally signed copy.',
+    signed[certification.page - 1].signature && !source[certification.page - 1].signature,
+    'The certification page is unchanged. Upload a copy with the officer’s visible signature on PDF page ' +
+      certification.page +
+      '.',
   )
 }
 export async function outward(title: string, bytes: Uint8Array, body: string, main = false) {

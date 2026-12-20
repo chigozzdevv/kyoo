@@ -1,5 +1,6 @@
 import { Check, LockKeyhole, PenLine, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { certification } from '../forms/nuc'
 import { ensure } from '../shared/errors'
 import { baseRef, type Proof, revKey } from '../shared/source'
 import { type Enclosure, type PacketInfo, signPath, submissionPath } from '../shared/submission'
@@ -145,8 +146,10 @@ export function CheckFiles({ p, reload }: Flow) {
         {external && !p.sign && officer && (
           <>
             <Note>
-              Obtain the officer’s signature outside Kyoo. Return the searchable PDF with the same
-              pages and certification field. Compare every page before confirming.
+              Ask the officer to sign the line between Rank and Date on PDF page{' '}
+              {certification.page}. Use a visible, printable signature annotation. Save the original
+              PDF without flattening or scanning it. Verify the signer and compare every page before
+              confirming.
             </Note>
             <Upload
               label={signed ? 'Replace signed copy' : 'Upload signed copy'}

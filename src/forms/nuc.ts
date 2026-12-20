@@ -1134,8 +1134,10 @@ add(58, 'B · Employer rating, Table 10', 'Employer ratings', [
     },
   ),
 ])
+// Coordinates are PDF points from the upper left, between the printed Rank and Date rows.
+export const certification = { page: 59, left: 124, top: 148, right: 574, bottom: 186 } as const
 add(
-  59,
+  certification.page,
   'B · Certification',
   'Certification',
   [

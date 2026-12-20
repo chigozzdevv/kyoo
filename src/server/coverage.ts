@@ -197,7 +197,7 @@ export function visibleItem(
 }
 const distinctSHA = (ms: Candidate[]) => new Set(ms.map((c) => c.proof.sha)).size
 export function scheduleDrift(r: Review, check: Check, rule: Rule, p?: DirectoryRow) {
-  if (rule.method !== 'exam' || !p) return new Set<string>()
+  if ((rule.method !== 'exam' && !rule.course) || !p) return new Set<string>()
   const next = derive(rule, r.plan, p)
   const old = check.items.filter((i) => i.kind !== 'additional')
   const changed = new Set<string>()

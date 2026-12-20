@@ -60,6 +60,7 @@ export type Expected = {
   period: string
   basis?: Proof
   course?: Offering
+  courseCode?: string
   target?: string
   basisLocation?: string
   missing?: string
@@ -144,6 +145,7 @@ export type Review = {
   owner: string
   plan: Planning
   opened: number
+  authority?: AccountProof
   selected: string[]
   reason: string
   prior?: { id: string; version: number; reason: string }

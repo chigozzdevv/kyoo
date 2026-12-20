@@ -1,11 +1,13 @@
 import { present } from '../integrations/sources'
 import { ensure } from '../shared/errors'
 import type { Edition } from '../shared/standards'
+import { abetEditions } from '../standards/abet'
+import { institutionalEditions } from '../standards/institutional'
 import { nuc } from '../standards/nuc'
 import type { Active } from './context'
 import type { Access } from './coverage'
 
-export const builtins: Edition[] = [nuc]
+export const builtins: Edition[] = [nuc, ...abetEditions, ...institutionalEditions]
 export const sourcesOf = (e: Edition) => e.sources.flatMap((s) => (s.proof ? [s.proof] : []))
 export const mayReadEdition = (ed: Edition, can: Access) =>
   sourcesOf(ed).every((s) => can(s).record)

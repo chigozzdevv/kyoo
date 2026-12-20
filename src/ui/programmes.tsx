@@ -2,6 +2,7 @@ import { Check, Plus, UploadCloud } from 'lucide-react'
 import { useState } from 'react'
 import { canPlan, type Member } from '../shared/access'
 import {
+  disciplines,
   type Offering,
   offeringKey,
   type Programme,
@@ -144,6 +145,31 @@ function Edit({ profile, members }: { profile?: Profile; members: Member[] }) {
           value={info.graduated}
           set={(v) => set({ ...info, graduated: v as Programme['graduated'] })}
         />
+        <details>
+          <summary className="qa-label">Discipline and equivalent titles</summary>
+          <p className="qa-hint">
+            Include all applicable disciplines, including those known by another name. Kyoo also
+            checks the programme title.
+          </p>
+          <div className="ky-grid">
+            {disciplines.map((d) => (
+              <Tick
+                key={d}
+                checked={info.disciplines?.includes(d) ?? false}
+                set={(v) =>
+                  set({
+                    ...info,
+                    disciplines: v
+                      ? [...(info.disciplines ?? []), d]
+                      : (info.disciplines ?? []).filter((x) => x !== d),
+                  })
+                }
+              >
+                {d}
+              </Tick>
+            ))}
+          </div>
+        </details>
         <Section>Responsible people</Section>
         {contact('head', 'Head of department')}
         {contact('owner', 'Coordinator')}

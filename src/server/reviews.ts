@@ -8,6 +8,7 @@ import {
   verifyCurrent,
 } from '../integrations/sources'
 import { key, line } from '../shared/access'
+import { applicable, subjectsFor } from '../shared/applicable'
 import { type DirectoryRow, lookup } from '../shared/directory'
 import { changed, ensure, permit } from '../shared/errors'
 import {
@@ -133,13 +134,13 @@ export async function lookupDraft(
   if (q) {
     ensure(q.data.campus === p.campus, 'Verify the programme campus.')
     ensure(
-      !edition.level || edition.level === 'All' || edition.level === q.data.level,
-      'Choose an edition applicable to this programme level.',
+      applicable(edition, q.data),
+      'Check the commission, programme level and discipline against this edition.',
     )
   }
   const id = reviewKey(edition, p.programme, p.campus, p.cycle)
   const existing = await c.store.get<Review>('review', id)
-  return { q, edition, id, existing }
+  return { q, edition: subjectsFor(edition, q?.data), id, existing }
 }
 const choice = {
   edition: key,
@@ -158,6 +159,8 @@ export const reviewMethods = {
         id,
         version,
         name: data.name,
+        code: data.code,
+        disciplines: data.disciplines,
         campus: data.campus,
         level: data.level,
         owner: data.owner,
@@ -182,6 +185,7 @@ export const reviewMethods = {
       ...choice,
       ...selected,
       plan: planning,
+      verified: z.boolean().optional(),
       programmeVersion: z.number().int().positive().optional(),
       op: z.uuid(),
     }),
@@ -190,6 +194,10 @@ export const reviewMethods = {
       const { q, edition, id, existing } = await lookupDraft(c, { ...p, cycle: p.plan.cycle })
       if (existing) return { id: existing.data.replacedBy || existing.id, existing: true }
       validateScope(edition, p.selected, p.reason)
+      ensure(
+        !(edition.cohort || edition.track) || p.verified,
+        'Verify the edition and scope against the applicable notice.',
+      )
       ensure(
         q?.version === p.programmeVersion,
         'The programme changed. Check its profile before starting.',
@@ -207,6 +215,9 @@ export const reviewMethods = {
         owner: plan.owner,
         plan,
         opened: Date.now(),
+        authority: p.verified
+          ? stamp(c.actor, 'Confirmed edition, scope and applicability')
+          : undefined,
         selected: p.selected,
         reason: p.reason,
         checks: [],

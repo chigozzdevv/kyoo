@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import type { Member } from '../shared/access'
+import { applicable, subjectsFor } from '../shared/applicable'
 import { ensure } from '../shared/errors'
 import { distinct, examAlternative, reviewPath } from '../shared/review'
 import { baseRef, type RecordInfo } from '../shared/source'
@@ -354,7 +355,7 @@ export function Plan({
   const [periods, setPeriods] = useState(initial.examSessions.join(', '))
   const [years, setYears] = useState(initial.calendarSessions.join(', '))
   const [record, select] = useState(notice)
-  const exam = ed.rules.some((r) => chosen.includes(r.id) && r.method === 'exam')
+  const exam = ed.rules.some((r) => chosen.includes(r.id) && (r.method === 'exam' || r.course))
   const calendar = ed.rules.some((r) => chosen.includes(r.id) && r.method === 'calendar')
   const update = (p: Partial<Draft>) => apply({ ...initial, ...p })
   const targets = members.filter((m) => m.roles.includes('lead'))
@@ -499,6 +500,7 @@ function Confirm({
 }) {
   const { go, auth } = useDesk()
   const [chosen, set] = useState(ed.rules.map((r) => r.id))
+  const [verified, verify] = useState(false)
   const [reason, change] = useState('')
   const [show, open] = useState<Rule>()
   const subject = data.subjects.find((s) => s.id === programme)
@@ -540,6 +542,12 @@ function Confirm({
         <Checks ed={ed} chosen={chosen} set={set} open={open} />
       </section>
       <Excluded ed={ed} chosen={chosen} set={set} reason={reason} change={change} />
+      {(ed.cohort || ed.track) && (
+        <Tick checked={verified} set={verify}>
+          {ed.cohort || ed.commission + ' · ' + ed.edition} I verified the applicable edition and
+          scope.
+        </Tick>
+      )}
       <Plan
         ed={ed}
         chosen={chosen}
@@ -555,7 +563,7 @@ function Confirm({
         <span className="qa-micro">Confluence and Jira · Teamwork Graph</span>
         <Next
           icon={Search}
-          disabled={!chosen.length || pending}
+          disabled={!chosen.length || pending || (!!(ed.cohort || ed.track) && !verified)}
           onClick={() =>
             void run(async () => {
               ensure(
@@ -572,6 +580,7 @@ function Confirm({
                 campus,
                 programme,
                 programmeVersion: check.programmeVersion,
+                verified,
               })
               go(reviewPath(result.id), true)
             })
@@ -592,18 +601,20 @@ function Choose({ data }: { data: Output<'reviewChoices'> }) {
   const preselected = path[1] && path[1] !== 'all' ? path[1] : undefined
   const available = data.editions
   const [which, change] = useState(path[2] || available[0]?.id)
-  const ed = available.find((v) => v.id === which) || available[0]
+  const raw = available.find((v) => v.id === which) || available[0]
   const [p, set] = useState(preselected)
   const [where, site] = useState(data.campus)
   const [when, year] = useState('')
   const [source, view] = useState<string>()
   const [confirm, next] = useState(false)
   const bodies = distinct(available.map((e) => e.code))
-  const programmes = data.subjects.filter(
-    (s) => !ed?.level || ed.level === 'All' || s.level === ed.level,
-  )
-  const institution = ed?.subject === 'Institution'
-  const subject = !institution ? (programmes.find((s) => s.id === p) ?? programmes[0]) : undefined
+  const programmes = data.subjects.filter((s) => raw && applicable(raw, s))
+  const institution = raw?.subject === 'Institution'
+  const subject = !institution
+    ? (programmes.find((s) => s.id === p) ??
+      (!p && programmes.length === 1 ? programmes[0] : undefined))
+    : undefined
+  const ed = raw && subjectsFor(raw, subject)
   const programme = subject?.id
   const campus = subject?.campus || where
   const cycle = ed?.cycle || when.trim()
@@ -672,8 +683,7 @@ function Choose({ data }: { data: Output<'reviewChoices'> }) {
                         available.find(
                           (e) =>
                             e.code === code &&
-                            (!preselected ||
-                              data.subjects.find((s) => s.id === preselected)?.level === e.level),
+                            (!p || data.subjects.some((s) => s.id === p && applicable(e, s))),
                         ) ??
                         available.find((e) => e.code === code) ??
                         ed
@@ -696,9 +706,10 @@ function Choose({ data }: { data: Output<'reviewChoices'> }) {
                 {auth.site?.name}
               </div>
             </div>
-          ) : programmes.length > 1 ? (
+          ) : programmes.length > 1 || (programmes.length > 0 && !subject) ? (
             <Select
               label="Programme"
+              placeholder="Choose a programme"
               value={programme || ''}
               choices={programmes.map((s) => ({ id: s.id, name: s.name + ' · ' + s.campus }))}
               set={set}
@@ -738,13 +749,24 @@ function Choose({ data }: { data: Output<'reviewChoices'> }) {
               set={choose}
               choices={choices.map((v) => ({
                 id: v.id,
-                name: [v.commission, v.level, v.edition, v.cycle].filter(Boolean).join(' · '),
+                name: distinct([v.commission, v.level, v.edition, v.cycle].filter(Boolean)).join(
+                  ' · ',
+                ),
               }))}
             />
           )}
           {institution && <Text label="Institution or campus" value={where} set={site} />}
         </div>
       </div>
+      {ed.cohort && <Note>{ed.cohort}</Note>}
+      {!institution && !subject && (!!p || !programmes.length) && (
+        <Note>
+          Check the programme level and discipline or choose another commission.{' '}
+          <Btn className="qa-lean" to={p ? 'programmes/' + p + '/edit' : 'programmes'}>
+            Check programme
+          </Btn>
+        </Note>
+      )}
       <section className="qa-stdgroup">
         <Section
           action={

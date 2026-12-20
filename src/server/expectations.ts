@@ -196,6 +196,39 @@ export function derive(rule: Rule, plan: Planning, p?: DirectoryRow): Expected[]
     }
     return plan.calendarSessions.map((s) => expected(rule, 'Academic calendar', s, 'calendar'))
   }
+  if (rule.course) {
+    const result: Expected[] = []
+    const seen = new Set<string>()
+    for (const t of p?.timetables ?? [])
+      for (const o of t.rows) {
+        if (
+          plan.examSessions.length &&
+          !plan.examSessions.map(periodId).includes(periodId(o.session))
+        )
+          continue
+        if ((rule.course === 'core' && !o.core) || (rule.course === 'final' && !o.final)) continue
+        const id = lookup(o.code) + '.' + periodId(o.session) + '.' + lookup(o.semester)
+        ensure(
+          !seen.has(id),
+          'Resolve the timetable overlap for ' + o.code + ' · ' + periodLabel(o) + '.',
+        )
+        seen.add(id)
+        result.push({
+          ...expected(rule, o.code + ' · ' + o.name, periodLabel(o), 'record', id),
+          basis: t.proof,
+          basisLocation: o.location,
+          courseCode: o.code,
+        })
+      }
+    if (!result.length)
+      return [
+        {
+          ...expected(rule, 'Approved course schedule', '', 'baseline'),
+          target: 'Confirm the relevant course offerings in an approved programme timetable.',
+        },
+      ]
+    return result
+  }
   return [expected(rule, rule.title, '', 'record')]
 }
 export function structure(r: Review, p?: DirectoryRow, keep = true) {
@@ -259,6 +292,32 @@ export function itemFor(check: Check, id: string) {
 }
 export const currentRules = (r: Review) => r.checks.filter((c) => r.selected.includes(c.id))
 export const emptyProfile = (p: DirectoryRow) => {
-  const { name, award, code, aliases, campus, level, owner, exams, head, graduated, department } = p
-  return { name, award, code, aliases, campus, level, owner, exams, head, graduated, department }
+  const {
+    name,
+    award,
+    code,
+    aliases,
+    campus,
+    level,
+    owner,
+    exams,
+    head,
+    graduated,
+    department,
+    disciplines,
+  } = p
+  return {
+    name,
+    award,
+    code,
+    aliases,
+    campus,
+    level,
+    owner,
+    exams,
+    head,
+    graduated,
+    department,
+    disciplines,
+  }
 }

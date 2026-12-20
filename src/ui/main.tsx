@@ -7,6 +7,7 @@ import { Context, call, external, history, Loading, useDesk, useLoad } from './c
 import { Library } from './dashboard'
 import { Checklist } from './evidence'
 import { campus, logo } from './illustration'
+import { PanelFiles } from './panel'
 import { Btn, HomeTitle, Note, Screen, Title, Who } from './parts'
 import { New } from './planning'
 import { Programmes } from './programmes'
@@ -165,6 +166,16 @@ function Workspace() {
     return (
       <Layout>
         <Standards key={path.join('/')} />
+      </Layout>
+    )
+  if (
+    auth.roles.includes('panel') &&
+    !academic(auth.roles) &&
+    (path[0] === 'submissions' || (home && !participant))
+  )
+    return (
+      <Layout>
+        <PanelFiles />
       </Layout>
     )
   if (participant && path[0] === 'requests')

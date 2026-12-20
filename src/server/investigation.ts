@@ -24,6 +24,7 @@ import {
   type Trace,
 } from '../shared/review'
 import { baseRef, type Ref, ref, revKey } from '../shared/source'
+import { mayReadEdition, sourcesOf } from './catalogue'
 import { type Active, active, endpoint } from './context'
 import { activeRequest, publicScan, references } from './coverage'
 import { courseMap } from './credits'
@@ -86,8 +87,12 @@ async function searchPage(c: Active, r: Review, s: SearchState, p: SourcePage, i
   }
   if (p.source === 'Previous review') {
     const rows = await reviews(c, p.cursor, 15)
+    const can = await present(
+      c,
+      rows.flatMap((r) => sourcesOf(r.data.edition)),
+    )
     const refs = rows
-      .filter((row) => row.id !== id)
+      .filter((row) => row.id !== id && mayReadEdition(row.data.edition, can))
       .flatMap((row) =>
         currentRules(row.data).flatMap((ch) =>
           ch.items

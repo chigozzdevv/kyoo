@@ -218,7 +218,15 @@ export function scheduleDrift(r: Review, check: Check, rule: Rule, p?: Directory
 export function visibleCheck(r: Review, ch: Check, can: Access, p?: DirectoryRow): PresentedCheck {
   const rule = r.edition.rules.find((rule) => rule.id === ch.id)
   ensure(rule, 'The saved edition does not contain this rule.')
-  const drift = scheduleDrift(r, ch, rule, p)
+  const archived = !!(r.filed || r.replacedBy)
+  if (archived) {
+    const latest = can
+    can = (ref) => {
+      const v = latest(ref)
+      return v.record ? { ...v, stale: false } : v
+    }
+  }
+  const drift = archived ? new Set<string>() : scheduleDrift(r, ch, rule, p)
   const scanned = Boolean(r.scan?.completed)
   const items = ch.items.map((i) =>
     visibleItem(i, can, activeRequest(r, i.id), scanned, drift.has(i.id)),
@@ -285,6 +293,7 @@ export function card(row: Revision<Review>, checks: PresentedCheck[], can: Acces
   ]
   const outdated = sources.some((s) => !can(s).record || can(s).stale)
   const eligible =
+    !r.filed &&
     !!checks.length &&
     r.edition.status === 'approved' &&
     !outdated &&
@@ -326,7 +335,7 @@ export function card(row: Revision<Review>, checks: PresentedCheck[], can: Acces
     submitted: Boolean(r.filed),
     prior: r.prior?.id,
     newer: r.replacedBy,
-    needsAttention: outdated || undefined,
+    needsAttention: (!r.filed && !r.replacedBy && outdated) || undefined,
   }
 }
 export const canSeeReviews = (c: Parameters<typeof academic>[0]) => academic(c)

@@ -21,6 +21,7 @@ import { acceptEvidence, stamp } from './decisions'
 import { checkFor, itemFor, periodId, structure } from './expectations'
 import type { Revision } from './journal'
 import { commitReview, detail, linkedProgramme, loadReview, modify, reviewInput } from './reviews'
+import { reserveCalendars } from './sharedCalendar'
 import { issueMessage } from './tasks'
 import { checkClosure, proposeWork, sendBack, withdrawWork, workFor } from './workflow'
 
@@ -64,7 +65,9 @@ async function syncAfterSave(
   action: string,
   op: string,
 ) {
-  const saved = await commitReview(c, row, action, op)
+  const reservation =
+    w.phase === 'creating' ? await reserveCalendars(c, row, w, action, op) : undefined
+  const saved = reservation || (await commitReview(c, row, action, op))
   if (['closing', 'creating'].includes(w.phase)) {
     try {
       return await finishSync(c, { ...row, version: saved.version }, w)

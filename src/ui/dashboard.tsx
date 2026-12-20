@@ -27,6 +27,7 @@ import {
   reviewPath,
   rulePath,
 } from '../shared/review'
+import { submissionPath } from '../shared/submission'
 import {
   call,
   Feedback,
@@ -709,6 +710,13 @@ export function HistoryPage({ r }: { r: ReviewView }) {
           title="Shared academic calendars"
           sub="Source versions and affected reviews"
           to={base + '/calendars'}
+        />
+      )}
+      {r.header.fromDecision && (
+        <Card
+          title="Previous decision"
+          sub="Open the filed review and its follow-up"
+          to={submissionPath(r.header.fromDecision.id) + '/outcome'}
         />
       )}
       {r.header.prior && (

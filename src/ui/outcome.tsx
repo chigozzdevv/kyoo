@@ -9,6 +9,7 @@ import {
   type Outcome,
   scheduleOf,
 } from '../shared/follow'
+import { reviewPath } from '../shared/review'
 import { baseRef, type RecordInfo } from '../shared/source'
 import {
   type Case,
@@ -398,6 +399,7 @@ export function OutcomeScreen(props: Case) {
     )
   const data = { ...props, letter }
   const current = currentCheck(state) ?? letter
+  const linked = state.cycles?.find((c) => c.due === current.next)
   const index = Number(path[4])
   const report = letter.report
   const canFile = officer && auth.actor.id === p.guide?.officer
@@ -492,6 +494,15 @@ export function OutcomeScreen(props: Case) {
           )}
         </Group>
       )}
+      {state.cycles?.some((c) => c.due !== current.next) && (
+        <Group title="Linked reviews">
+          {state.cycles
+            .filter((c) => c.due !== current.next)
+            .map((c) => (
+              <Card key={c.id} title={date(c.due)} sub="Review cycle" to={reviewPath(c.id)} />
+            ))}
+        </Group>
+      )}
       {state.checks.length > 0 && (
         <Group title="Internal review history">
           {state.checks.map((x) => (
@@ -501,10 +512,18 @@ export function OutcomeScreen(props: Case) {
       )}
       <div className="ky-options">
         {authorised && <Btn to={result(p, 'monitor')}>Record internal review</Btn>}
-        {lead && (
-          <Btn to={'new/' + (p.review.programme ?? 'all') + '/' + p.review.editionId}>
-            Plan next review
-          </Btn>
+        {linked ? (
+          <Btn to={reviewPath(linked.id)}>Open next review</Btn>
+        ) : (
+          lead && (
+            <Btn
+              to={['new', p.review.programme ?? 'all', p.review.editionId, p.id, d.version].join(
+                '/',
+              )}
+            >
+              Plan next review
+            </Btn>
+          )
         )}
       </div>
       <Footer>

@@ -17,6 +17,7 @@ import { ensure } from '../shared/errors'
 import { distinct, examAlternative, reviewPath } from '../shared/review'
 import { baseRef, type RecordInfo } from '../shared/source'
 import { type Edition, publicTitle, type Rule } from '../shared/standards'
+import { submissionPath } from '../shared/submission'
 import {
   call,
   external,
@@ -35,6 +36,7 @@ import {
   Btn,
   Card,
   Chevron,
+  date,
   Field,
   Footer,
   Next,
@@ -576,6 +578,7 @@ function Confirm({
               )
               const result = await call('startReview', {
                 op: uuid(),
+                from: data.previous && { id: data.previous.id, version: data.previous.version },
                 plan,
                 selected: chosen,
                 reason,
@@ -597,11 +600,24 @@ function Confirm({
   )
 }
 export function New() {
-  const state = useLoad(() => call('reviewChoices', {}), 'choices')
-  return state.data ? <Choose data={state.data} /> : <Loading state={state} />
+  const { path } = useDesk()
+  const from = path[3] ? { id: path[3], version: Number(path[4]) } : undefined
+  const state = useLoad(() => call('reviewChoices', { from }), path.join('/'))
+  if (from && state.error)
+    return (
+      <Screen>
+        <Title>Plan next review</Title>
+        <Note>{state.error}</Note>
+        <Btn to={submissionPath(from.id) + '/outcome'}>Return to outcome</Btn>
+        <Btn onClick={state.retry}>Try again</Btn>
+      </Screen>
+    )
+  return state.data ? <Choose key={path.join('/')} data={state.data} /> : <Loading state={state} />
 }
 function Choose({ data }: { data: Output<'reviewChoices'> }) {
-  const { path, auth } = useDesk()
+  const { path, auth, go } = useDesk()
+  const link = useAction()
+  const prior = data.previous
   const preselected = path[1] && path[1] !== 'all' ? path[1] : undefined
   const available = data.editions
   const [which, change] = useState(path[2] || available[0]?.id)
@@ -631,12 +647,17 @@ function Choose({ data }: { data: Output<'reviewChoices'> }) {
     [ed?.id, ed?.rev, programme, campus, cycle].join('|'),
     ed?.cycle ? 0 : 350,
   )
-  const cancel = preselected ? 'programmes/' + preselected : 'overview'
+  const cancel = prior
+    ? submissionPath(prior.id) + '/outcome'
+    : preselected
+      ? 'programmes/' + preselected
+      : 'overview'
   if (!ed)
     return (
       <Screen>
         <Title>New review</Title>
-        <Note>Approve an edition before starting.</Note>
+        <Note>Approve an applicable edition before starting.</Note>
+        <Btn to={cancel}>Cancel</Btn>
         <Btn to="standards">Standards</Btn>
       </Screen>
     )
@@ -670,6 +691,12 @@ function Choose({ data }: { data: Output<'reviewChoices'> }) {
       <ShellTitle title="New review">
         <Btn to={cancel}>Cancel</Btn>
       </ShellTitle>
+      {prior && (
+        <Note>
+          Linked to the {prior.cycle} decision · Internal review {date(prior.due)}. Choose the next
+          cycle. Approvals stay with the original submission.
+        </Note>
+      )}
       <div className="qa-bodyscope">
         <fieldset className="qa-bodyset">
           <legend>Accreditation body</legend>
@@ -797,6 +824,7 @@ function Choose({ data }: { data: Output<'reviewChoices'> }) {
         </div>
         <Docs ed={ed} open={view} />
       </section>
+      <Feedback error={link.error} pending={link.pending} />
       <Feedback error={lookup.error}>
         {lookup.error && (
           <Btn className="qa-lean" onClick={lookup.retry}>
@@ -811,7 +839,28 @@ function Choose({ data }: { data: Output<'reviewChoices'> }) {
             : unit(ed.rules.length, 'check') + ' · Version ' + ed.rev}
         </span>
         {current ? (
-          <Next to={reviewPath(current)}>Open checklist</Next>
+          <div className="ky-options">
+            <Next to={reviewPath(current)}>Open checklist</Next>
+            {prior && lookup.data?.linkable && cycle !== prior.cycle && (
+              <Btn
+                disabled={link.pending}
+                onClick={() => {
+                  const version = lookup.data?.linkable
+                  if (!version) return
+                  void link.run(async () => {
+                    const target = await call('linkReviewCycle', {
+                      from: { id: prior.id, version: prior.version },
+                      to: { id: current, version },
+                      op: uuid(),
+                    })
+                    go(reviewPath(target.id), true)
+                  })
+                }}
+              >
+                Link existing review
+              </Btn>
+            )}
+          </div>
         ) : (
           <Next disabled={!lookup.data || !cycle} onClick={() => next(true)}>
             Review requirements

@@ -13,6 +13,7 @@ import { revKey, type SourceData } from '../shared/source'
 import type { Need, Proposal } from '../shared/work'
 import { type Authority, assigned, mayDecide } from './authority'
 import { type Access, activeRequest, newRound, responded, visibleCheck } from './coverage'
+import { topicPrompt } from './criteria'
 import { guardMatch, openReview, stamp, unfinished } from './decisions'
 import { assess, identifyDuplicates, makeCandidate, upsertCandidate } from './evidence'
 import { checkFor, itemFor, shortId } from './expectations'
@@ -90,7 +91,13 @@ export function proposeWork(
     ensure(!i.basis || !can(i.basis).stale, 'Check the updated timetable first.', 'changed')
     ensure(!i.accepted || i.status === 'Changed', 'Review the existing acceptance first.')
     if (i.status === 'Changed' || i.status === 'Access needed') delete original.accepted
-    return shareNeed(i)
+    const need = shareNeed(i)
+    const prompt = topicPrompt(view.rule, i)
+    if (prompt) need.reason = prompt
+    else if (i.kind === 'baseline' && view.rule.course)
+      need.reason =
+        'Supply the approved schedule with course codes, periods and the required offerings.'
+    return need
   })
   ensure(
     !needs.some((i) => i.kind === 'baseline') || needs.every((i) => i.kind === 'baseline'),

@@ -28,7 +28,7 @@ import {
   Tick,
 } from './parts'
 import { ShellTitle, unit } from './planning'
-import { Inspect, uuid } from './records'
+import { Inspect, Memo, uuid } from './records'
 
 type Monitor = Output<'changeMonitor'>
 type Subject = Monitor['subjects'][number]
@@ -371,6 +371,7 @@ function RequestUpdates({
   const [owners, set] = useState<Record<string, string>>(() =>
     Object.fromEntries(list.map(({ s, v }) => [key(s, v), s.owner || ''])),
   )
+  const [notes, write] = useState<Record<string, string>>({})
   const [due, date] = useState(''),
     [selected, choose] = useState(list.map(({ s, v }) => key(s, v)))
   const [sent, record] = useState<string[]>([])
@@ -396,7 +397,7 @@ function RequestUpdates({
               disabled={pending || !!sent.length}
               set={(x) => choose(x ? [...selected, id] : selected.filter((a) => a !== id))}
             >
-              <Pair title={s.name} sub={rule?.proof + ' · ' + rule?.definition} />
+              <Pair title={s.name} sub={rule?.proof + ' · ' + (v.guidance || rule?.definition)} />
             </Tick>
             <Select
               disabled={!selected.includes(id) || pending}
@@ -406,6 +407,17 @@ function RequestUpdates({
               label={'Assigned to ' + s.name}
               placeholder="Choose a contributor"
             />
+            {selected.includes(id) && (
+              <details className="ky-detail">
+                <summary>Optional note for {s.name}</summary>
+                <Memo
+                  label="Note to contributor"
+                  limit={1700}
+                  value={notes[id] || ''}
+                  set={(v) => write((old) => ({ ...old, [id]: v }))}
+                />
+              </details>
+            )}
           </section>
         )
       })}
@@ -446,7 +458,7 @@ function RequestUpdates({
                       check: v.key,
                       due,
                       assigned: owners[key(s, v)],
-                      note: m.rules.find((r) => r.id === v.key)?.definition || '',
+                      note: notes[key(s, v)] || '',
                     },
                   })
                   versions.set(s.review, result.version)

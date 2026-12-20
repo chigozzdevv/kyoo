@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { courseMap, evaluateCredits } from '../src/server/credits'
-import { improvement } from '../src/server/criteria'
+import { improvement, topicPrompt } from '../src/server/criteria'
 import { assess, upsertCandidate } from '../src/server/evidence'
 import { expected } from '../src/server/expectations'
 import { creditColumns } from '../src/shared/credits'
@@ -178,4 +178,34 @@ it('distinguishes an applied project from course titles, then refreshes only und
   delete item.accepted
   item.options = [{ ...old, submittedBy: 'staff', request: 'request' }]
   expect(upsertCandidate(item, next)).toMatchObject({ result: 'match', submittedBy: 'staff' })
+})
+
+it('names a verified missing topic without relaying an original file or a search result to the recipient', () => {
+  const rule = abetEditions[0].rules.find((v) => v.id === 'ai-ops')
+  if (!rule) throw Error('Expected the AI operations rule')
+  const item = expected(rule, rule.title)
+  const text =
+    'Programme: ABC\nAI systems syllabus. Architecture and infrastructure, training workflows.'
+  const a = assess(rule, item, { document: { parts: [text] } }, p)
+  const ref = { kind: 'file' as const, id: 'att10', page: '15', space: '9', version: 1 }
+  const record = { ref, title: 'Confidential.pdf', type: 'application/pdf', href: '/restricted' }
+  const choice = {
+    ...a,
+    when: 1000,
+    trace: { via: 'Direct' as const },
+    proof: { ...ref, sha: 'b'.repeat(64), size: 80 },
+    record,
+  }
+  const view = { ...item, options: [choice], status: 'Needs checking' as const, denied: 0 }
+  const hint = topicPrompt(rule, view)
+  expect(hint).toContain('Operations')
+  expect(hint).not.toMatch(/Confidential|Architecture|att10|restricted|Part 1/)
+  expect(topicPrompt(rule, { ...view, denied: 1 })).toBeUndefined()
+  expect(topicPrompt(rule, { ...view, options: [{ ...choice, stale: true }] })).toBeUndefined()
+  expect(
+    topicPrompt(rule, {
+      ...view,
+      options: [{ ...choice, reason: 'Check for missing coverage of Secret.pdf' }],
+    }),
+  ).not.toContain('Secret')
 })

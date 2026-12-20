@@ -7,6 +7,7 @@ import { revKey } from '../shared/source'
 import { abetEditions, changeGroup } from '../standards/abet'
 import { empty, endpoint } from './context'
 import { references, visibleCheck } from './coverage'
+import { topicPrompt } from './criteria'
 import { contacts, directory } from './directory'
 import { reviewKey } from './expectations'
 import { reviewer } from './reviews'
@@ -114,6 +115,7 @@ export const impactMethods = {
           key: rule.id,
           enough,
           canAsk,
+          guidance: canAsk && i ? topicPrompt(rule, i) : undefined,
           status,
           item: i?.id,
           work: i?.work,

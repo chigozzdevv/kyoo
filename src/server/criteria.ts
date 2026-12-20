@@ -1,4 +1,4 @@
-import type { Assessment } from '../shared/review'
+import type { Assessment, PresentedItem } from '../shared/review'
 import type { Rule } from '../shared/standards'
 
 type Signal = [string, RegExp]
@@ -67,6 +67,28 @@ const scopes: Record<string, EvidenceTest> = {
       ],
     ],
   },
+}
+// Share only fixed criterion names. File names, quotations, source locations
+// and the rest of an assessment stay in the academic review.
+export function topicPrompt(rule: Rule, item: PresentedItem) {
+  const test = rule.impact === 'cac-ai-2027' && scopes[rule.id]
+  if (!test || item.status !== 'Needs checking' || item.denied) return
+  const questions = item.options.filter((o) => !o.rejected && !o.stale && !o.retired)
+  if (
+    !questions.length ||
+    !questions.every(
+      (o) => o.result === 'question' && o.reason.startsWith('Check for missing coverage of '),
+    )
+  )
+    return
+  const gaps = test.signals
+    .map(([label]) => label)
+    .filter((label) => questions.every((o) => !o.points.some((p) => p.startsWith(label + ' · '))))
+  return gaps.length
+    ? 'Please provide evidence of the following topics. ' +
+        gaps.join(' · ') +
+        '. Identify the relevant section when submitting the file.'
+    : undefined
 }
 export function considers(rule: Rule, text: string) {
   return rule.impact === 'cac-ai-2027' && scopes[rule.id]?.relevant.test(text)

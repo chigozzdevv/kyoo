@@ -69,10 +69,11 @@ const title = (d: Dossier) => {
         ? 'Replace '
         : 'Provide ') + unit(d.info.total, 'exam paper')
     )
-  if (d.items.every((i) => i.need.kind === 'baseline')) return 'Provide the exam timetable'
+  if (d.items.every((i) => i.need.kind === 'baseline'))
+    return 'Provide the ' + d.items[0].need.title.toLowerCase()
   return d.info.check === 'staff'
     ? 'Provide a signed staff list'
-    : 'Provide ' + d.info.rule.toLowerCase()
+    : 'Provide evidence for ' + d.info.rule
 }
 const period = (d: Dossier) => {
   const all = distinct(d.items.map((i) => i.need.period).filter(Boolean))

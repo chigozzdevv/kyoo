@@ -46,7 +46,27 @@ export type Timetable = {
   approval: AccountProof
   sourceTitle: string
 }
-export type DirectoryRow = Programme & { timetables: Timetable[]; register?: Proof }
+export type DirectoryRow = Programme & {
+  timetables: Timetable[]
+  register?: Proof
+  directorySource?: { proof: Proof; location: string; by: AccountProof }
+  assetStamp?: string
+}
+export const directoryColumns = [
+  'Programme code',
+  'Programme name',
+  'Campus',
+  'Department',
+  'Award',
+  'Level',
+  'Has graduates',
+  'Aliases',
+  'Coordinator',
+  'Head of department',
+  'Exams officer',
+  'Disciplines',
+  'Assets object ID',
+]
 export type Subject = { id: string; version: number; data: Programme }
 export const normalized = (v: string) =>
   v

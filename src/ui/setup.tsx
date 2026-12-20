@@ -1,6 +1,7 @@
 import { ArrowUpRight, Check, Plus, ShieldCheck, TriangleAlert } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import {
+  assistedReadingModel,
   dailyModelLimit,
   type Person,
   type Role,
@@ -540,8 +541,9 @@ function Configure({ data: initial }: { data: Output<'setup'> }) {
           Allow approved records to be processed by Forge-hosted AI
         </Tick>
         <span className="qa-hint">
-          Atlassian bills for each model request. Kyoo limits this installation to {dailyModelLimit}{' '}
-          attempts per UTC day. Reading sources and entering answers manually use no AI.{' '}
+          Atlassian bills for each request to {assistedReadingModel.name}. Kyoo limits this
+          installation to {dailyModelLimit} attempts per UTC day. Reading sources and entering
+          answers manually use no AI.{' '}
           <Btn
             className="qa-lean"
             onClick={() =>

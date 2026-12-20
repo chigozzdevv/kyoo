@@ -615,8 +615,11 @@ function Reply({ data: d, reload }: Props) {
                     </div>
                     {i.draftChanged && (
                       <Note tone="qa-issue">
-                        Your selected version changed or is no longer available. Choose the current
-                        record.
+                        Confluence could not confirm your draft version. Check again before
+                        replacing the record.{' '}
+                        <Btn className="qa-lean" onClick={reload}>
+                          Check saved draft
+                        </Btn>
                       </Note>
                     )}
                     {active === 'search' && (
@@ -989,6 +992,14 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
           Refresh
         </Btn>
       </Feedback>
+      {decide && !returning && current && view && revKey(view) !== revKey(current.proof) && (
+        <Note>
+          You're comparing another record.{' '}
+          <Btn className="qa-lean" onClick={() => show(current.proof)}>
+            Review the submitted version
+          </Btn>
+        </Note>
+      )}
       {decide && !separate ? (
         <Footer>
           {returning ? (
@@ -1007,7 +1018,12 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
               </Btn>
               <Next
                 icon={Check}
-                disabled={pending || !current || current.stale}
+                disabled={
+                  pending ||
+                  !current ||
+                  current.stale ||
+                  !!(view && revKey(view) !== revKey(current.proof))
+                }
                 onClick={() => accept(false)}
               >
                 {t.check === 'staff' ? 'Approve staff list' : 'Approve 1 file'}

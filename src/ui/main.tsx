@@ -1,15 +1,5 @@
 import { view } from '@forge/bridge'
-import {
-  BookOpen,
-  CheckCircle2,
-  Files,
-  Inbox,
-  Landmark,
-  LayoutGrid,
-  ListChecks,
-  Menu,
-  X,
-} from 'lucide-react'
+import { BookOpen, Files, Inbox, Landmark, LayoutGrid, ListChecks, Menu, X } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { academic, roleLabels } from '../shared/access'
@@ -196,14 +186,15 @@ function Workspace() {
   return (
     <Layout>
       <main className="qa-overview qa-arrive">
-        <HomeTitle>{links.find((l) => l[0] === path[0])?.[1] ?? 'Overview'}</HomeTitle>
-        <section className="qa-agenda">
-          <h2>Needs attention</h2>
-          <div className="qa-work-empty">
-            <CheckCircle2 />
-            No reviews waiting for you.
-          </div>
-        </section>
+        <HomeTitle>Access unavailable</HomeTitle>
+        <Note>
+          Check the link and your university role. A coordinator can help you restore access.
+        </Note>
+        {auth.roles.includes('contributor') ? (
+          <Btn to="requests">Go to requests</Btn>
+        ) : (
+          <Btn to="overview">Back to overview</Btn>
+        )}
         {auth.admin && (
           <Btn to="setup" className="qa-lean">
             University settings

@@ -169,12 +169,30 @@ export type Attention = {
   action: string
   due?: string
 }
+async function calendar() {
+  const all: Output<'calendar'>['entries'] = []
+  let after: string | undefined
+  do {
+    const page = await call('calendar', { after })
+    all.push(...page.entries)
+    after = page.after
+  } while (after)
+  return all
+}
 export function Overview({ tasks = [], banner }: { tasks?: Attention[]; banner?: ReactNode }) {
-  const { auth } = useDesk()
+  const { auth, tick } = useDesk()
+  const calendarRows = useLoad(calendar, String(tick))
   const { state, all, links } = useReviewList()
   const day = today(auth.site?.zone || 'UTC')
   const focus: Attention[] = [...tasks.filter((t) => !t.due || t.due <= day)]
   const upcoming: Attention[] = tasks.filter((t) => t.due && t.due > day)
+  const filed = new Set<string>()
+  for (const item of calendarRows.data ?? []) {
+    filed.add(item.review)
+    if (item.focus)
+      focus.push({ ...item, sub: item.sub + (item.due ? ' · ' + date(item.due) : '') })
+    else upcoming.push(item)
+  }
   for (const b of all) {
     if (b.newer || b.submitted) continue
     const to = reviewPath(b.id)
@@ -187,7 +205,10 @@ export function Overview({ tasks = [], banner }: { tasks?: Attention[]; banner?:
           : b.open
             ? unit(b.open, 'open request')
             : hint(b)
-    if (!focus.some((t) => t.id === b.id || t.to.startsWith('requests/' + b.id + '/')))
+    if (
+      !filed.has(b.id) &&
+      !focus.some((t) => t.id === b.id || t.to.startsWith('requests/' + b.id + '/'))
+    )
       focus.push({
         id: b.id,
         to,
@@ -212,6 +233,17 @@ export function Overview({ tasks = [], banner }: { tasks?: Attention[]; banner?:
       else focus.push(task)
     }
   }
+  const scheduled = (t: Attention) => (
+    <Btn key={t.id} to={t.to} className="qa-workrow qa-due-row">
+      {t.due && (
+        <time className="qa-due" dateTime={t.due}>
+          {date(t.due)}
+        </time>
+      )}
+      <Pair title={t.title} sub={t.due ? t.sub.replace(' · ' + date(t.due), '') : t.sub} row />
+      <Chevron />
+    </Btn>
+  )
   const entry = (t: Attention) => (
     <Work key={t.id} label={t.title} sub={t.sub} action={t.action} to={t.to} />
   )
@@ -222,22 +254,27 @@ export function Overview({ tasks = [], banner }: { tasks?: Attention[]; banner?:
       <ImpactAlert />
       <section className="qa-agenda">
         <h2>Needs attention</h2>
+        {!calendarRows.data && (
+          <LoadingList error={calendarRows.error} retry={calendarRows.retry} />
+        )}
         {!state.data ? (
           <LoadingList error={state.error} retry={state.retry} />
         ) : focus.length ? (
           focus.map(entry)
         ) : (
-          <div className="qa-work-empty">
-            <CheckCircle2 />
-            No reviews waiting for you.
-          </div>
+          calendarRows.data && (
+            <div className="qa-work-empty">
+              <CheckCircle2 />
+              No reviews waiting for you.
+            </div>
+          )
         )}
         {links}
       </section>
       {upcoming.length > 0 && (
         <section className="qa-agenda">
           <h2>Upcoming</h2>
-          {upcoming.sort((a, b) => String(a.due).localeCompare(String(b.due))).map(entry)}
+          {upcoming.sort((a, b) => String(a.due).localeCompare(String(b.due))).map(scheduled)}
         </section>
       )}
       {state.data && !upcoming.length && !focus.length && (

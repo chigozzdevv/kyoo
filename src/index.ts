@@ -1,4 +1,5 @@
 import Resolver from '@forge/resolver'
+import { agendaMethods } from './server/agenda'
 import { answerMethods } from './server/answers'
 import { programmes } from './server/directory'
 import { docketMethods } from './server/docket'
@@ -22,6 +23,7 @@ export { garbage, upgrade } from './server/database'
 
 const methods = {
   ...workspace,
+  ...agendaMethods,
   ...docketMethods,
   ...afterFilingMethods,
   ...releaseMethods,

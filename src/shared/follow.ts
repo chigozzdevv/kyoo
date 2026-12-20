@@ -67,12 +67,16 @@ export const instruction = z.strictObject({
   source: authorityInput,
   complete: z.boolean(),
 })
-const confirmation = z.strictObject({ receipt: receiptInput, proof: ref })
+const confirmation = z.strictObject({
+  receipt: receiptInput,
+  proof: ref,
+  grouped: z.boolean().optional(),
+})
 const condition = z.strictObject({ text: explanation, due: day.optional() })
 const reminders = z.array(z.number().int().min(1).max(365)).max(10)
 export const outcome = z.strictObject({
   date: day,
-  decision: explanation,
+  decision: z.string().trim().min(1).max(3000),
   source: authorityInput,
   conditions: z.array(condition).max(100),
   report: condition.extend({ due: day }).optional(),
@@ -184,7 +188,7 @@ export type Visit = {
   grants: Grant[]
   finished?: When & { result: (typeof results)[number]; notes: string; last: boolean }
 }
-export type Delivery = z.infer<typeof receiptInput> & When & { proof: Proof }
+export type Delivery = z.infer<typeof receiptInput> & When & { proof: Proof; grouped?: boolean }
 export type Supplement = AccountProof & {
   id: string
   accepted: Reference
@@ -316,6 +320,8 @@ export type CorrectiveWork = Pick<Work, 'id' | 'assigned' | 'due' | 'phase'> & {
   record?: RecordInfo
 }
 export type Docket = {
+  abet: boolean
+  grants: { visit: string; grant: string; until: string }[]
   state: Follow
   version: number
   exhibits: Exhibit[]

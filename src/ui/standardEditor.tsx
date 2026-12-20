@@ -1,11 +1,13 @@
 import { Check, ChevronRight, FilePenLine, History, Plus } from 'lucide-react'
 import { useState } from 'react'
 import {
+  courseLabels,
   type DraftMeta,
   draftMeta,
   newRule,
   type StandardChanges,
   selectedRules,
+  verifyCourseScope,
 } from '../shared/changes'
 import { type Discipline, disciplines } from '../shared/directory'
 import { ensure } from '../shared/errors'
@@ -403,6 +405,8 @@ function EditClause({
     [checked, confirm] = useState(verified),
     [checks, write] = useState(start.checks.join('\n'))
   const [issue, warn] = useState('')
+  const specialScope = r.method === 'calendar' || r.method === 'exam'
+  const conflict = subject === 'Programme' ? verifyCourseScope(r) : undefined
   const adjust = (patch: Partial<Rule>) => {
     set({ ...r, ...patch })
     confirm(false)
@@ -442,9 +446,19 @@ function EditClause({
           limit={3500}
         />
         {field('applies', 'Applies to')}
-        {subject === 'Programme' && (
-          <details className="ky-detail">
-            <summary>Discipline and course scope</summary>
+        {specialScope && (
+          <span className="qa-hint">
+            {r.method === 'calendar'
+              ? 'One calendar for each selected academic session.'
+              : 'One paper per final-year exam across three academic sessions.'}
+          </span>
+        )}
+        {conflict && <Note>{conflict}</Note>}
+        {(subject === 'Programme' || r.course || !!r.disciplines?.length) && (
+          <details className="ky-detail" open={!!conflict || undefined}>
+            <summary>
+              Discipline and course scope{r.course ? ' · ' + courseLabels[r.course] : ''}
+            </summary>
             <div className="ky-options">
               {disciplines.map((d) => (
                 <Tick
@@ -458,17 +472,17 @@ function EditClause({
                 </Tick>
               ))}
             </div>
-            <Select
-              label="Check each offering"
-              choices={[
-                { id: '', name: 'One check for the subject' },
-                { id: 'all', name: 'All courses' },
-                { id: 'final', name: 'Final year only' },
-                { id: 'core', name: 'Core courses only' },
-              ]}
-              value={r.course || ''}
-              set={(v) => adjust({ course: (v || undefined) as Rule['course'] })}
-            />
+            {(!specialScope || r.course) && (
+              <Select
+                label="Check each offering"
+                choices={[
+                  { id: '', name: 'One check for the subject' },
+                  ...Object.entries(courseLabels).map(([id, name]) => ({ id, name })),
+                ]}
+                value={r.course || ''}
+                set={(v) => adjust({ course: (v || undefined) as Rule['course'] })}
+              />
+            )}
           </details>
         )}
         <Memo
@@ -490,7 +504,12 @@ function EditClause({
                   ? 'Final-year papers · three sessions'
                   : t[0].toUpperCase() + t.slice(1),
             }))}
-          set={(v) => adjust({ method: v as Rule['method'] })}
+          set={(v) =>
+            adjust({
+              method: v as Rule['method'],
+              ...(['calendar', 'exam'].includes(v) ? { course: undefined } : {}),
+            })
+          }
         />
         <Memo
           label="Review checks, one per line"
@@ -542,6 +561,7 @@ function EditClause({
               return warn(
                 'Confirm who this applies to, quote the source and give at least one review check.',
               )
+            if (checked && conflict) return warn(conflict)
             apply(valid.data, checked)
           }}
         >

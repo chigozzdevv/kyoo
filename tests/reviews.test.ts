@@ -4,7 +4,14 @@ import { freeze } from '../src/server/binder'
 import { card, coverage, visibleCheck, visibleItem } from '../src/server/coverage'
 import { acceptEvidence, approveCheck } from '../src/server/decisions'
 import { evaluatePaper, matchSource, sessionMarks } from '../src/server/evidence'
-import { knownSessions, reviewKey, structure, validateScope } from '../src/server/expectations'
+import {
+  derive,
+  knownSessions,
+  reviewKey,
+  structure,
+  validateScope,
+} from '../src/server/expectations'
+import { extractClauses } from '../src/server/interpret'
 import {
   acceptRecord,
   askForRecord,
@@ -120,6 +127,21 @@ function papers() {
   return { r, p, rows }
 }
 describe('Review scope', () => {
+  it('turns per-course requirements into individual core offerings and calendars into sessions', () => {
+    const { r, p } = schedule()
+    const [outlines, calendars] = extractClauses({
+      parts: [
+        'Provide one approved outline for each core course.\nProvide an academic calendar for each session under review.',
+      ],
+    })
+    p.timetables[0].rows.forEach((o, i) => {
+      o.core = i % 5 === 0
+    })
+    const plan = { ...r.plan, examSessions: [years[0]], calendarSessions: years.slice(0, 2) }
+    expect(derive(outlines, plan, p).map((i) => i.courseCode)).toEqual(['CS410', 'CS415'])
+    expect(derive(calendars, plan, p).map((i) => i.period)).toEqual(years.slice(0, 2))
+    expect(derive(outlines, plan)[0].kind).toBe('baseline')
+  })
   it('binds one review to its campus, subject, exact edition and cycle', () => {
     const key = (cycle: string, edition = nuc) => reviewKey(edition, 'a', 'Campus', cycle)
     expect(key('2024–25')).toEqual(key('2024/25'))

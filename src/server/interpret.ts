@@ -1,7 +1,14 @@
 import { z } from 'zod'
 import { line } from '../shared/access'
-import { draftMeta, newRule, type StandardChanges, selectedRules } from '../shared/changes'
-import { ensure } from '../shared/errors'
+import {
+  draftMeta,
+  newRule,
+  type StandardChanges,
+  selectedRules,
+  statedCourses,
+  verifyCourseScope,
+} from '../shared/changes'
+import { ensure, Problem } from '../shared/errors'
 import type { TextFile } from '../shared/source'
 import type { Rule } from '../shared/standards'
 import { shortId } from './expectations'
@@ -34,6 +41,11 @@ export const methodFor = (s: string): Rule['method'] => {
   if (/\b(?:syllab\w+|curricul\w+)\b/i.test(s)) return 'curriculum'
   return 'document'
 }
+function methodAndScope(quote: string) {
+  const method = methodFor(quote)
+  const course = statedCourses(quote, method)
+  return course ? { method, course } : { method }
+}
 export function verifiedSuggestions(file: TextFile, input: unknown) {
   const out = suggested.safeParse(input)
   if (
@@ -47,6 +59,9 @@ export function verifiedSuggestions(file: TextFile, input: unknown) {
         !canAssist(r.quote) ||
         !canAssist(claims) ||
         !canAssist(r.clause) ||
+        !normalizeQuote(file.parts[r.location - 1])
+          .toLowerCase()
+          .includes(normalizeQuote(r.clause).toLowerCase()) ||
         !supportsNumbers(r.quote, claims)
       )
     })
@@ -55,7 +70,7 @@ export function verifiedSuggestions(file: TextFile, input: unknown) {
   return out.data.rules.map((r, i) => ({
     ...newRule(shortId([i, r.quote])),
     ...r,
-    method: methodFor(r.quote),
+    ...methodAndScope(r.quote),
   }))
 }
 export function extractClauses(file: TextFile) {
@@ -105,7 +120,7 @@ export function extractClauses(file: TextFile) {
         quote,
         applies: 'Confirm the applicable scope',
         exception: /\b(?:except|unless|alternative|exempt)\b/i.test(quote) ? quote : '',
-        method: methodFor(quote),
+        ...methodAndScope(quote),
       })
       if (rules.length >= 100) return rules
     }
@@ -133,6 +148,10 @@ export function verifyChanges(d: StandardChanges, file: TextFile, publish: boole
         sourceCites(file, r),
         'Open “' + r.title + '” and cite an exact passage from the selected page or part.',
       )
+    if (d.verified.includes(r.id) && d.meta.subject === 'Programme') {
+      const conflict = verifyCourseScope(r)
+      if (conflict) throw new Problem('Open “' + r.title + '”. ' + conflict)
+    }
     if (!publish) continue
     ensure(
       d.verified.includes(r.id) && r.applies !== 'Confirm the applicable scope',

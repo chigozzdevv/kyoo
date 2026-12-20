@@ -110,6 +110,45 @@ export function editionDelta(old: Edition | undefined, next: Edition) {
 export function selectedRules(d: StandardChanges) {
   return d.rules.filter((r) => d.selected.includes(r.id))
 }
+export const courseLabels = {
+  all: 'All courses',
+  final: 'Final year only',
+  core: 'Core courses only',
+} as const
+
+// Only a direct statement in the quoted source can suggest an offering scope.
+// A model's interpretation never decides how many records a reviewer must check.
+export function statedCourses(quote: string, method: Rule['method']): Rule['course'] {
+  if (method === 'calendar' || method === 'exam') return
+  const text = quote.normalize('NFKC').replace(/\s+/g, ' ')
+  if (
+    /\b(?:not|never|no|without|except\w*|unless|sample\w*|alternative\w*|exempt\w*|selected|if|or)\b/i.test(
+      text,
+    )
+  )
+    return
+  const explicit = [
+    ...text.matchAll(/\b(?:each|every|per|all)\s+(?:(core|final[- ]year)\s+)?courses?\b/gi),
+  ]
+  if (
+    explicit.length !== 1 ||
+    /\band (?:the )?(?:electives?|(?:optional|core|final[- ]year) courses?)\b/i.test(text)
+  )
+    return
+  const word = explicit[0][1]?.toLowerCase()
+  return !word ? 'all' : word === 'core' ? 'core' : 'final'
+}
+
+export function verifyCourseScope(r: Rule) {
+  const scope = statedCourses(r.quote || '', r.method)
+  if (!scope || scope === r.course || r.exception.trim().length >= 8) return
+  return (
+    'The source indicates “' +
+    courseLabels[scope] +
+    '”. Select that course scope or describe the applicable exception.'
+  )
+}
+
 export function newRule(id: string): Rule {
   return {
     source: 'original',

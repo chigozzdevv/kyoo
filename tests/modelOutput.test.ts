@@ -7,7 +7,7 @@ const rules = [
   {
     quote,
     location: 1,
-    clause: 'Teaching records',
+    clause: 'Every school',
     title: 'Timetable',
     applies: 'Each school',
     proof: 'Approved timetable',

@@ -9,6 +9,7 @@ export type Reminder = {
   type: 'action' | 'received' | 'reminder' | 'due' | 'overdue' | 'change' | 'standard'
   review: string
   work?: string
+  due?: string
   route: string
   token: string
 }
@@ -31,10 +32,11 @@ export function remindersFor(id: string, r: Review, packet: Packet | undefined, 
     key: unknown,
     type: Reminder['type'],
     work?: string,
+    due?: string,
   ) => {
     items.push({
       actor,
-      notice: { review: id, route, type, work, token: digest([id, key, type, work]) },
+      notice: { review: id, route, type, work, due, token: digest([id, key, type, work]) },
     })
   }
   const deadline = (
@@ -46,7 +48,7 @@ export function remindersFor(id: string, r: Review, packet: Packet | undefined, 
     work?: string,
   ) => {
     const status = urgency(day, due, offsets)
-    if (status) add(actor, route, [key, due, status.offset], status.type, work)
+    if (status) add(actor, route, [key, due, status.offset], status.type, work, due)
     return !!status
   }
   for (const w of r.work) {
@@ -71,6 +73,7 @@ export function remindersFor(id: string, r: Review, packet: Packet | undefined, 
           ['supply', w.assigned, round?.review?.at ?? w.created],
           'action',
           w.id,
+          w.due,
         )
       if (w.due < day) deadline(w.by, route, 'escalation', w.due, [], w.id)
     }
@@ -87,7 +90,7 @@ export function remindersFor(id: string, r: Review, packet: Packet | undefined, 
       const event = dates.find((d) => item.id === id + '/' + d.id)
       const owner = item.owner ?? r.owner
       if (!deadline(owner, item.to, item.id, item.due, event?.reminders) && item.focus)
-        add(owner, item.to, [item.id, item.action, item.due], 'action')
+        add(owner, item.to, [item.id, item.action, item.due], 'action', undefined, item.due)
     }
   }
   return items

@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { call, Feedback, useAction, useDesk, useLoad } from './client'
-import { Btn, Note, Pair } from './parts'
+import { Btn, date, Note, Pair } from './parts'
 
 const label = {
   action: 'Action needed',
@@ -48,7 +48,10 @@ export function Updates() {
       {items.map((n) => (
         <div className="ky-result" key={n.ids[0]}>
           <Btn className="qa-cardrow" to={n.to}>
-            <Pair title={label[n.type]} sub={when(n.at)} />
+            <Pair
+              title={label[n.type]}
+              sub={n.due ? (n.task ?? 'Review') + ' · ' + date(n.due) : when(n.at)}
+            />
           </Btn>
           <Btn className="qa-lean" disabled={pending} onClick={() => mark(n.ids)}>
             Mark as read
@@ -87,8 +90,8 @@ export function CheckHistory() {
       <summary>Background checks</summary>
       <div className="ky-stack">
         <p>
-          Hourly checks compare versions, assignments and deadlines. Restricted sources are checked
-          again when you open them.
+          Hourly checks compare source versions and deadlines. Restricted sources are checked again
+          when you open them.
         </p>
         {data?.lastSignal && (
           <span className="qa-micro">Latest source event · {when(data.lastSignal)}</span>
@@ -107,15 +110,25 @@ export function CheckHistory() {
                   {job.checked} verified · {job.skipped} skipped · {job.failed} failed ·{' '}
                 </>
               )}
-              {job.changes} changes · {job.reminders} reminders
+              {job.changes} {job.changes === 1 ? 'change' : 'changes'} · {job.reminders}{' '}
+              {job.reminders === 1 ? 'reminder' : 'reminders'}
               {job.attempt ? ' · Retry ' + job.attempt : ''}
             </span>
           </div>
         ))}
+        {data?.records.some(
+          (j) =>
+            ['Checking', 'Queued', 'Retrying'].includes(j.status) && Date.now() - j.at >= 180000,
+        ) && (
+          <Note>
+            This check has stopped reporting progress. Refresh to check for a late result or run a
+            new check.
+          </Note>
+        )}
         {data?.records.some((j) => j.failed || j.skipped) && (
           <Note>
-            Skipped records need a user with source access. Retry failed connections or check the
-            affected review.
+            Open the review with your own account to check restricted records. Retry any failed
+            connections.
           </Note>
         )}
         <div className="ky-options">

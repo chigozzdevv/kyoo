@@ -86,7 +86,7 @@ it('routes actionable work to the assigned person and sends one stable deadline 
   const list = (day: string) => remindersFor('abc', r, undefined, day)
   expect(list('2027-02-25').map((x) => x.actor)).toEqual(['author'])
   expect(list('2027-02-27')).toEqual(list('2027-02-25'))
-  expect(list('2027-03-01')[0].notice.type).toBe('due')
+  expect(list('2027-03-01')[0].notice).toMatchObject({ type: 'due', due: '2027-03-01' })
   expect(list('2027-03-02').map((x) => x.actor)).toEqual(['author', 'owner'])
   expect(list('2027-03-03')).toEqual(list('2027-03-02'))
   expect(urgency('2027-02-22', '2027-03-01', [14, 7])).toEqual({ type: 'reminder', offset: 7 })

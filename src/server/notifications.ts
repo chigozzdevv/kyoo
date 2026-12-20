@@ -17,7 +17,25 @@ import { type Reminder, remindersFor } from './reminders'
 import { affected } from './sourceEvents'
 import { type CheckResult, matchingEdition, sourceRoute, watchedRefs } from './watch'
 
-type Notice = { ids: string[]; type: Reminder['type']; to: string; at: number }
+type Notice = {
+  ids: string[]
+  type: Reminder['type']
+  to: string
+  at: number
+  due?: string
+  task?: string
+}
+// Resolve dates only after checking current access and responsibility. Keep
+// all free-text notes and document identifiers out of reminder text.
+export function reminderSubject(route: string) {
+  if (route.endsWith('/outcome/monitor')) return 'Internal review'
+  if (route.endsWith('/outcome/report')) return 'Required report'
+  if (route.includes('/outcome/condition/')) return 'Decision condition'
+  if (route.includes('/follow-up')) return 'Follow-up'
+  if (route.includes('/inspection')) return 'Inspection'
+  if (route.startsWith('submissions/')) return 'Submission'
+  return 'Review'
+}
 const view = async (c: Active, id: string, entries: Entry<Reminder>[]) => {
   const store = c.store
   const row = await store.get<Review>('review', id)
@@ -34,7 +52,8 @@ const view = async (c: Active, id: string, entries: Entry<Reminder>[]) => {
   const visible: Notice[] = []
   for (const item of entries) {
     const { data: n } = item
-    const add = (to: string) => visible.push({ ids: [item.id], type: n.type, to, at: item.at })
+    const add = (to: string, due?: string, task?: string) =>
+      visible.push({ ids: [item.id], type: n.type, to, at: item.at, due, task })
     if (n.type === 'change' && n.signal && r.owner === c.actor && staff) {
       const signal = n.signal
       const refs = watchedRefs(r, p).filter((ref) => affected(store.tenant, [ref], signal))
@@ -73,8 +92,9 @@ const view = async (c: Active, id: string, entries: Entry<Reminder>[]) => {
           const seen = await observe(c, id, w)
           if (!staff && seen.assigned !== c.actor) continue
         } else if (!staff) continue
-        add(requestPath(id, w.id))
-      } else if (staff) add(current.notice.route)
+        add(requestPath(id, w.id), current.notice.due, 'Evidence request')
+      } else if (staff)
+        add(current.notice.route, current.notice.due, reminderSubject(current.notice.route))
     }
   }
   return visible
@@ -108,7 +128,7 @@ async function notifications(c: Active) {
   if (ignore.length) await checks.dismiss(c.actor, ignore)
   const result = new Map<string, Notice>()
   for (const n of visible.flat()) {
-    const k = n.type + '|' + n.to
+    const k = [n.type, n.to, n.due].join('|')
     const prior = result.get(k)
     if (prior) prior.ids.push(...n.ids)
     else result.set(k, n)

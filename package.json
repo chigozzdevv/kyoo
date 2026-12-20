@@ -14,6 +14,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint": "biome check --diagnostic-level=warn src scripts tests",
+    "check": "npm run lint && npm test && npm run build",
+    "tools": "npm install --prefix .kyoo/tools --no-save --no-package-lock @forge/cli@16.2.0",
     "forge": "node .kyoo/tools/node_modules/@forge/cli/out/bin/cli.js"
   },
   "dependencies": {

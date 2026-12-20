@@ -18,4 +18,3 @@ const next = stringify(template, { lineWidth: 0 })
 if (!existing || stringify(existing, { lineWidth: 0 }) !== next) {
   await writeFile(target, next, { mode: 0o600 })
 }
-

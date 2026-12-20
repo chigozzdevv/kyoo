@@ -13,7 +13,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { academic, canPlan, today } from '../shared/access'
 import { ensure } from '../shared/errors'
-import { distinct, requestPath, reviewPath, rulePath } from '../shared/review'
+import { distinct, hasReviewFinding, requestPath, reviewPath, rulePath } from '../shared/review'
 import { baseRef, fileLabel, labelAt, type RecordInfo, type Ref, revKey } from '../shared/source'
 import { jobTone, needTitle, type Ticket } from '../shared/work'
 import {
@@ -1040,7 +1040,7 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
               Open submitted file
             </Btn>
           </Note>
-        ) : current.result !== 'match' || !i.original ? (
+        ) : (current.result !== 'match' || !i.original) && hasReviewFinding(current) ? (
           <Note tone={current.result === 'match' ? 'qa-ok' : 'qa-issue'}>{current.reason}</Note>
         ) : null)}
       {decide && separate && <Note>A different reviewer must decide files you supplied.</Note>}

@@ -308,6 +308,12 @@ export const labelFor = (s: Checkpoint) => (s === 'For review' ? 'Ready to revie
 export const description = (r: Pick<ReviewCard, 'code' | 'cycle' | 'commission'>) =>
   [r.code, r.commission, r.cycle].filter(Boolean).join(' · ')
 export const reviewPath = (id: string) => 'checklists/' + id
+export const reviewGuidance = {
+  checks: 'Confirm each required check and record the source locations.',
+  scope: 'Verify the applicable period, scope and supporting passage before approval.',
+}
+export const hasReviewFinding = (candidate: Pick<Assessment, 'reason' | 'result'>) =>
+  candidate.result !== 'question' || !Object.values(reviewGuidance).includes(candidate.reason)
 export const requestPath = (id: string, work: string) => 'requests/' + id + '/' + work
 export const rulePath = (id: string, k: string) => reviewPath(id) + '/' + k
 export function reviewTarget(base: string, c: PresentedCheck) {

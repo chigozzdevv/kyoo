@@ -11,6 +11,7 @@ import {
   isActive,
   type PresentedItem,
   type Review,
+  reviewGuidance,
   type Trace,
 } from '../shared/review'
 import { fileLabel, type Ref, revKey, type SourceData } from '../shared/source'
@@ -477,9 +478,7 @@ export function assess(
   for (const t of rule.checks) if (words(text, t)) points.push(t + ' mentioned')
   return result(
     'question',
-    rule.checks.length
-      ? 'Confirm each required check and record the source locations.'
-      : 'Verify the applicable period, scope and supporting passage before approval.',
+    rule.checks.length ? reviewGuidance.checks : reviewGuidance.scope,
     points,
     location,
   )

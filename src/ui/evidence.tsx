@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   CircleAlert,
   CircleHelp,
-  FileText,
   Layers,
   Plus,
   RefreshCw,
@@ -19,6 +18,7 @@ import { ensure } from '../shared/errors'
 import {
   batchRows,
   distinct,
+  hasReviewFinding,
   isAccepted,
   isGap,
   type PresentedCandidate,
@@ -30,7 +30,7 @@ import {
 } from '../shared/review'
 import { baseRef, fileLabel, labelAt, type RecordInfo, type Ref, revKey } from '../shared/source'
 import { CalendarUses } from './calendars'
-import { call, Feedback, Loading, useAction, useDesk, useLoad } from './client'
+import { call, Feedback, Loading, useAction, useDesk, useLoad, useProtect } from './client'
 import { HistoryPage, ReviewPage, Status, Summary, touch, who, writable } from './dashboard'
 import { paper } from './illustration'
 import {
@@ -686,12 +686,24 @@ export function Comparison({
   const bad = m.result === 'wrong' || m.result === 'unreadable'
   return (
     <div className="qa-stack qa-comparison">
-      <Btn className="qa-preview qa-file-tile" onClick={() => set(m.proof)}>
+      <Btn
+        className="qa-replacement"
+        onClick={() => set(inspect ? undefined : m.proof)}
+        aria-expanded={!!inspect}
+      >
         {paper}
         <Pair
           title={fileLabel(m.record.title)}
-          sub={m.trace.via + ' · ' + labelAt(m.proof) + ' · ' + m.location}
+          sub={[
+            m.trace.via === 'Restricted uploads' ? 'Uploaded files' : m.trace.via,
+            labelAt(m.proof),
+            m.location,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         />
+        <span className="qa-work-link">{inspect ? 'Close preview' : 'View file'}</span>
+        <Chevron />
       </Btn>
       <Grid
         columns={['Check', o ? 'Timetable' : 'Required', 'In the file']}
@@ -703,34 +715,34 @@ export function Comparison({
           </span>,
         ])}
       />
-      <Note
-        tone={bad ? 'qa-issue' : m.result === 'match' ? 'qa-ok' : 'qa-dim'}
-        icon={bad ? CircleAlert : m.result === 'match' ? CheckCircle2 : CircleHelp}
-      >
-        {m.reason}
-      </Note>
+      {hasReviewFinding(m) && (
+        <Note
+          tone={bad ? 'qa-issue' : m.result === 'match' ? 'qa-ok' : 'qa-dim'}
+          icon={bad ? CircleAlert : m.result === 'match' ? CheckCircle2 : CircleHelp}
+        >
+          {m.reason}
+        </Note>
+      )}
       {m.stale && (
         <Note tone="qa-issue">
           The source has changed. The decision applies to {labelAt(m.proof)} only.
         </Note>
       )}
-      <div className="ky-options">
-        <Btn className="qa-lean" onClick={() => set(m.proof)}>
-          <FileText />
-          View document
-        </Btn>
-        {m.duplicateOf && (
-          <Btn className="qa-lean" onClick={() => set(m.duplicateOf)}>
-            <Layers />
-            Compare duplicate
-          </Btn>
-        )}
-        {m.trace.from && (
-          <Btn className="qa-lean" onClick={() => set(m.trace.from)}>
-            Source path
-          </Btn>
-        )}
-      </div>
+      {(m.duplicateOf || m.trace.from) && (
+        <div className="ky-options">
+          {m.duplicateOf && (
+            <Btn className="qa-lean" onClick={() => set(m.duplicateOf)}>
+              <Layers />
+              Compare duplicate
+            </Btn>
+          )}
+          {m.trace.from && (
+            <Btn className="qa-lean" onClick={() => set(m.trace.from)}>
+              Source path
+            </Btn>
+          )}
+        </div>
+      )}
       {inspect && (
         <Inspect key={revKey(inspect)} source={inspect} history close={() => set(undefined)} />
       )}
@@ -773,15 +785,18 @@ function RecordView(props: Context & { i: PresentedItem }) {
   const { c, r, readOnly, base, i, reload } = props
   const { auth, go, notify } = useDesk()
   const [record, select] = useState<string>()
+  const [removal, explainRemoval] = useState('')
   const [show, toggle] = useState<'source' | 'schedule' | 'manual' | 'remove' | 'latest'>()
   const [reason, note] = useState(''),
     [chosen, set] = useState<string[]>([])
   const { run, pending, error } = useAction()
+  const release = useProtect(!!(pending || chosen.length || reason.trim() || removal.trim()))
   const reviewer = auth.roles.includes('reviewer')
   const m = i.options.find((x) => revKey(x.proof) === record) ?? firstOption(i)
   const request = i.work || m?.request
   const writable = !readOnly && !i.work && !i.missing && !c.exception
   const eligible =
+    show !== 'remove' &&
     writable &&
     m &&
     reviewer &&
@@ -831,6 +846,7 @@ function RecordView(props: Context & { i: PresentedItem }) {
           set={(v) => {
             select(v)
             toggle(undefined)
+            explainRemoval('')
             set([])
             note('')
           }}
@@ -852,7 +868,7 @@ function RecordView(props: Context & { i: PresentedItem }) {
       )}
       {m ? (
         <>
-          <Comparison i={i} candidate={m} expected={c.rule.proof} />
+          <Comparison key={revKey(m.proof)} i={i} candidate={m} expected={c.rule.proof} />
           {c.rule.policy && (
             <>
               <CreditInstructions />
@@ -907,19 +923,36 @@ function RecordView(props: Context & { i: PresentedItem }) {
                 ? 'Replace and reopen evidence'
                 : 'Link a record'}
           </Btn>
+          {eligible &&
+            !request &&
+            canPlan(auth.roles) &&
+            c.items.length === 1 &&
+            needsSource(i) && (
+              <Btn className="qa-lean" to={base + '/ask'}>
+                <Send /> Request file
+              </Btn>
+            )}
           {reviewer && m && !m.retired && !m.rejected && (
             <Btn
               className="qa-lean"
-              onClick={() => toggle(show === 'remove' ? undefined : 'remove')}
+              disabled={pending}
+              onClick={() => {
+                explainRemoval('')
+                toggle(show === 'remove' ? undefined : 'remove')
+              }}
             >
-              Set aside
+              {show === 'remove' ? 'Cancel' : 'Set aside'}
             </Btn>
           )}
         </div>
       )}
       {show === 'remove' && m && (
         <>
-          <Memo label="Reason for setting this version aside" value={reason} set={note} />
+          <Memo
+            label="Reason for setting this version aside"
+            value={removal}
+            set={explainRemoval}
+          />
           <Btn
             disabled={pending}
             onClick={() =>
@@ -929,7 +962,7 @@ function RecordView(props: Context & { i: PresentedItem }) {
                   check: c.id,
                   item: i.id,
                   source: baseRef(m.proof),
-                  reason,
+                  reason: removal,
                 })
                 reload()
               })
@@ -955,7 +988,7 @@ function RecordView(props: Context & { i: PresentedItem }) {
             Source rule
           </Btn>
         </div>
-        {request && !readOnly ? (
+        {show === 'remove' ? null : request && !readOnly ? (
           <Next to={requestPath(r.status.id, request)}>
             {i.status === 'Received' ? 'Review file' : 'View request'}
           </Next>
@@ -975,6 +1008,7 @@ function RecordView(props: Context & { i: PresentedItem }) {
                   check: c.id,
                   picks: [{ id: i.id, matches: [revKey(m.proof)], checks: chosen, reason }],
                 })
+                release()
                 go(back)
                 notify('Evidence version accepted.')
               })
@@ -1050,36 +1084,38 @@ function Batch({ r, c, base, readOnly, period }: Context & { period?: string }) 
             const included = !grouped || expanded === t
             return (
               <section key={t}>
-                <Card
-                  title={termTitle(t)}
-                  icon={<BoxIcon icon={CalendarDays} />}
-                  sub={grouped ? series.map((i) => i.course?.code).join(' · ') : undefined}
-                  right={
-                    selected === series.length ? (
-                      <TermStatus items={series} />
-                    ) : (
-                      <Status value={selected + ' of ' + series.length + ' selected'} />
-                    )
-                  }
-                  {...(grouped
-                    ? {
-                        'aria-expanded': included,
-                        disabled: pending,
-                        onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
-                          const button = event.currentTarget
-                          expand(included ? undefined : t)
-                          if (!included)
-                            requestAnimationFrame(() => {
-                              const list = button.closest<HTMLElement>('.qa-batches')
-                              if (list)
-                                list.scrollTop +=
-                                  button.getBoundingClientRect().top -
-                                  list.getBoundingClientRect().top
-                            })
-                        },
-                      }
-                    : {})}
-                />
+                {(papers || series.length > 1) && (
+                  <Card
+                    title={termTitle(t)}
+                    icon={<BoxIcon icon={CalendarDays} />}
+                    sub={grouped ? series.map((i) => i.course?.code).join(' · ') : undefined}
+                    right={
+                      selected === series.length ? (
+                        <TermStatus items={series} />
+                      ) : (
+                        <Status value={selected + ' of ' + series.length + ' selected'} />
+                      )
+                    }
+                    {...(grouped
+                      ? {
+                          'aria-expanded': included,
+                          disabled: pending,
+                          onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
+                            const button = event.currentTarget
+                            expand(included ? undefined : t)
+                            if (!included)
+                              requestAnimationFrame(() => {
+                                const list = button.closest<HTMLElement>('.qa-batches')
+                                if (list)
+                                  list.scrollTop +=
+                                    button.getBoundingClientRect().top -
+                                    list.getBoundingClientRect().top
+                              })
+                          },
+                        }
+                      : {})}
+                  />
+                )}
                 {included &&
                   series.map((i) => {
                     const m = firstOption(i)

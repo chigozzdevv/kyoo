@@ -36,6 +36,7 @@ import {
   useDesk,
   useLoad,
 } from './client'
+import { ImpactAlert } from './impact'
 import {
   Back,
   Badge,
@@ -216,6 +217,7 @@ export function Overview({ tasks = [], banner }: { tasks?: Attention[]; banner?:
     <main className="qa-overview qa-arrive">
       <HomeTitle action={canPlan(auth.roles) && <NewReview />}>Overview</HomeTitle>
       {banner}
+      <ImpactAlert />
       <section className="qa-agenda">
         <h2>Needs attention</h2>
         {!state.data ? (

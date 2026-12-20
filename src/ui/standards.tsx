@@ -10,12 +10,13 @@ import {
   UploadCloud,
 } from 'lucide-react'
 import { useState } from 'react'
-import { canPlan } from '../shared/access'
+import { academic, canPlan } from '../shared/access'
 import { compare, editionDelta } from '../shared/changes'
 import { reviewPath } from '../shared/review'
 import { baseRef, labelAt, type RecordInfo } from '../shared/source'
 import type { Edition, Rule } from '../shared/standards'
 import { call, Feedback, Loading, type Output, useAction, useDesk, useLoad } from './client'
+import { ImpactAlert, MonitorScreen } from './impact'
 import {
   Back,
   Btn,
@@ -45,6 +46,7 @@ export function Standards() {
   const id = path[1],
     mode = path[2]
   const manage = auth.roles.some((r) => ['lead', 'reviewer'].includes(r))
+  if (id === 'changes') return <MonitorScreen />
   if (id === 'add' && manage) return <ImportStandard prior={mode} />
   if (id && mode === 'draft' && manage) return <StandardEditor id={id} />
   if (id)
@@ -86,6 +88,7 @@ function StandardsHome({ manage }: { manage: boolean }) {
         {manage && <Btn to="standards/add">Add standard</Btn>}
         {canPlan(auth.roles) && <NewReview />}
       </ShellTitle>
+      <ImpactAlert />
       {!!drafts.length && (
         <section className="qa-stdgroup">
           <Section>Drafts</Section>
@@ -446,7 +449,14 @@ function EditionDetail({
                 <Pencil /> Edit checks
               </Btn>
             ) : prior ? (
-              <Btn className="qa-lean" to={base + '/history'}>
+              <Btn
+                className="qa-lean"
+                to={
+                  ed.rules.some((q) => q.impact) && academic(auth.roles)
+                    ? 'standards/changes'
+                    : base + '/history'
+                }
+              >
                 Review changes
               </Btn>
             ) : null

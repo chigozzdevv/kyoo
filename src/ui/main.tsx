@@ -6,6 +6,7 @@ import { academic, roleLabels } from '../shared/access'
 import { Context, call, external, history, Loading, useDesk, useLoad } from './client'
 import { Library } from './dashboard'
 import { Checklist } from './evidence'
+import { fitFrame } from './frame'
 import { campus, logo } from './illustration'
 import { PanelFiles } from './panel'
 import { Btn, HomeTitle, Note, Screen, Title, Who } from './parts'
@@ -254,6 +255,7 @@ function Unsaved({ stay, discard }: { stay: () => void; discard: () => void }) {
   )
 }
 function App() {
+  useEffect(fitFrame, [])
   const [path, setPath] = useState('')
   const block = useRef(new Set<symbol>())
   const [leaving, leave] = useState<string>()

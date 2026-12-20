@@ -1,3 +1,5 @@
+body{margin-left:var(--ky-frame-left,0px);width:var(--ky-frame-width,auto)}
+#qa-desk .ky-confirm{left:var(--ky-frame-left,0px);right:calc(100% - var(--ky-frame-width,100%) - var(--ky-frame-left,0px));max-width:calc(var(--ky-frame-width,100%) - 24px)}
 #qa-desk .ky-upload{position:relative;overflow:hidden;cursor:pointer}
 #qa-desk .ky-upload:focus-within{outline:2px solid var(--qa-active);outline-offset:3px}
 #qa-desk .ky-upload input[type=file]{position:absolute;inset:0;display:block;width:100%;height:100%;opacity:0;cursor:pointer}

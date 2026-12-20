@@ -203,7 +203,6 @@ export const requestMethods = {
         const d = choice.choice
         const { check } = workCheck(r, w)
         const item = itemFor(check, d.id)
-        const { can, programme } = await detail(c, row)
         if (w.extra) {
           const round = newRound(w, d.id)
           ensure(round, 'This evidence has already been reviewed.', 'changed')
@@ -221,6 +220,7 @@ export const requestMethods = {
             'Review this exact timetable first.',
           )
           mayDecide(c, c.cfg.separate, round.actor)
+          const programme = (await linkedProgramme(c, r))?.data
           const schedule = programme?.timetables.find(
             (t) => revKey(t.proof) === revKey(round.proof) && t.proof.sha === round.proof.sha,
           )
@@ -234,6 +234,7 @@ export const requestMethods = {
           await verifyCurrent(c, [round.proof])
           round.review = { ...stamp(c.actor, d.reason), decision: 'accepted' }
         } else {
+          const { can, programme } = await detail(c, row)
           const proofs = acceptEvidence(r, w.check, [d], c, c.cfg.separate, can, programme, w)
           await verifyCurrent(c, proofs)
         }

@@ -124,6 +124,7 @@ export const sharedCalendarMethods = {
                 proof: m.proof,
                 stale: view.stale,
                 archived: !!(r.data.filed || r.data.replacedBy),
+                filed: !!r.data.filed,
                 canRevise:
                   r.id === p.id &&
                   !r.data.filed &&

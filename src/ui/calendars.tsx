@@ -37,6 +37,15 @@ export function CalendarUses({ r, reload }: { r: ReviewView; reload: () => void 
     data.uses.filter((x) => refKey(x.proof) === refKey(u.proof) && !x.archived)
   const filed = (u: Shared) =>
     data.uses.filter((x) => refKey(x.proof) === refKey(u.proof) && x.archived)
+  const targets = new Map<string, Shared>()
+  const linkKey = (u: Shared) => u.here + '|' + revKey(u.record.ref)
+  for (const u of data.uses) {
+    const key = linkKey(u)
+    const prior = targets.get(key)
+    if (!prior || u.review === r.status.id || (prior.archived && !u.archived)) targets.set(key, u)
+  }
+  const stateLabel = (u: Shared) =>
+    u.filed ? 'Filed' : u.archived ? 'Earlier review' : u.stale ? 'Changed' : 'Accepted'
   const canLink = canPlan(auth.roles) || auth.roles.includes('reviewer')
   const changed = data.uses.filter((u) => u.stale && !u.archived)
   if (source)
@@ -67,7 +76,7 @@ export function CalendarUses({ r, reload }: { r: ReviewView; reload: () => void 
           <Card
             key={u.review + u.item}
             title={u.name}
-            sub={u.cycle + ' · ' + (u.archived ? 'Archived' : 'Open')}
+            sub={u.cycle + ' · ' + (u.archived ? stateLabel(u) : 'Open')}
           />
         ))}
         <Tick checked={confirmed} set={enable}>
@@ -141,9 +150,7 @@ export function CalendarUses({ r, reload }: { r: ReviewView; reload: () => void 
                 <div className="ky-batchrow ky-stack" key={u.review + u.item}>
                   <div className="ky-space">
                     <Pair title={u.name} sub={u.cycle + ' · ' + u.record.title} />
-                    <Badge tone={u.stale && !u.archived ? 'warn' : 'grey'}>
-                      {u.archived ? 'Archived' : u.stale ? 'Changed' : 'Accepted'}
-                    </Badge>
+                    <Badge tone={u.stale && !u.archived ? 'warn' : 'grey'}>{stateLabel(u)}</Badge>
                   </div>
                   <div className="ky-options">
                     <Btn className="qa-lean" onClick={() => inspect(u.proof)}>
@@ -158,6 +165,7 @@ export function CalendarUses({ r, reload }: { r: ReviewView; reload: () => void 
                       </Btn>
                     )}
                     {canLink &&
+                      targets.get(linkKey(u)) === u &&
                       current &&
                       here &&
                       !here.work &&

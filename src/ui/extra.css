@@ -1,0 +1,27 @@
+#qa-desk .ky-tick { display:flex; gap:10px; align-items:flex-start; font-weight:470; padding:8px 0; line-height:1.4 }
+#qa-desk .ky-tick input { flex:none; margin:2px 0 0 }
+#qa-desk .ky-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:16px;align-items:end }
+#qa-desk .ky-stack {display:flex;flex-direction:column;gap:16px}
+#qa-desk .ky-options {display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px}
+#qa-desk .ky-space {display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+#qa-desk .ky-inline {display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+#qa-desk .ky-grow,#qa-desk .ky-inline>.qa-label{flex:1 1 160px}
+#qa-desk .ky-actions {display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+#qa-desk .ky-wrap {white-space:pre-wrap;overflow-wrap:anywhere}
+#qa-desk .ky-narrow {max-width:680px;margin-inline:auto}
+#qa-desk button.qa-identity {width:100%;text-align:left}
+#qa-desk button.qa-identity:hover {background:var(--qa-hover)}
+#qa-desk :is(h1,main)[tabindex="-1"]:focus{outline:none}
+#qa-desk .ky-message{padding:12px var(--qa-room,24px);background:var(--qa-pick);display:flex;justify-content:space-between;align-items:center;gap:12px}
+#qa-desk .ky-gap{margin-block:20px}
+#qa-desk .qa-select>svg {pointer-events:none}
+#qa-desk .ky-icon{display:flex;align-items:center;gap:6px}
+#qa-desk .ky-options .ky-tick{padding-block:4px}
+#qa-desk input[type="date"]{min-height:39px}
+#qa-desk .ky-danger{color:var(--qa-error)}
+#qa-desk .ky-scroll{overflow:auto}
+#qa-desk .ky-table{border-collapse:collapse;text-align:left;width:100%;font-size:13px}
+#qa-desk .ky-table :is(td,th){padding:10px 8px;border-bottom:1px solid var(--qa-hair);vertical-align:top}
+#qa-desk .ky-table th{font-weight:550;color:var(--qa-dim)}
+#qa-desk .ky-table td:first-child{padding-left:0}
+#qa-desk .ky-table td:last-child{padding-right:0}

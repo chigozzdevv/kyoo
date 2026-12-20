@@ -1,0 +1,35 @@
+import { getAppContext } from '@forge/api'
+import { sql } from '@forge/sql'
+import { Problem, permit } from '../shared/errors'
+import { ddl, digest, Journal, type Query } from './journal'
+
+const run: Query = async <T>(statement: string, values: (number | string)[]) => {
+  const r = await sql
+    .prepare<T>(statement)
+    .bindParams(...values)
+    .execute()
+  return Array.isArray(r.rows) ? r.rows : []
+}
+export async function upgrade() {
+  await sql.executeDDL(ddl)
+}
+export function db(actor: string) {
+  const { installationAri } = getAppContext()
+  permit(installationAri?.installationId && actor)
+  return new Journal(digest(installationAri.installationId), actor, run)
+}
+export async function ready<T>(load: () => Promise<T>) {
+  try {
+    return await load()
+  } catch {
+    try {
+      await upgrade()
+      return await load()
+    } catch {
+      throw new Problem(
+        'Kyoo storage is not ready. Refresh in a moment. If this continues, ask the site administrator to check Forge SQL.',
+        'retry',
+      )
+    }
+  }
+}

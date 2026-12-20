@@ -1,0 +1,85 @@
+import { z } from 'zod'
+import {
+  checks,
+  me,
+  newPrivatePage,
+  pages,
+  projects,
+  projectTypes,
+  searchPeople,
+  spaces,
+} from '../integrations/setup'
+import { type Auth, key, numeric, settings } from '../shared/access'
+import { ensure } from '../shared/errors'
+import { administrator, empty, endpoint, mutation } from './context'
+
+export const workspace = {
+  welcome: endpoint(empty, async (ctx): Promise<Auth> => {
+    const [actor, admin] = await Promise.all([me(ctx.actor), ctx.admin().catch(() => false)])
+    const cfg = ctx.config?.data
+    const site =
+      cfg && (admin || ctx.roles.length)
+        ? { name: cfg.name, zone: cfg.zone, campus: cfg.campus }
+        : undefined
+    return {
+      actor,
+      roles: ctx.roles,
+      admin,
+      site,
+      revision: ctx.config?.version ?? 0,
+      connected: ctx.connected,
+    }
+  }),
+  setup: endpoint(empty, async (ctx) => {
+    await administrator(ctx)
+    const [sources, work] = await Promise.all([spaces(), projects()])
+    return {
+      settings: ctx.config?.data,
+      version: ctx.config?.version ?? 0,
+      spaces: sources,
+      projects: work,
+    }
+  }),
+  types: endpoint(z.strictObject({ project: key }), async (ctx, p) => {
+    await administrator(ctx)
+    return projectTypes(p.project)
+  }),
+  createHome: endpoint(z.strictObject({ space: numeric, op: z.uuid() }), async (ctx, p) => {
+    await administrator(ctx)
+    return newPrivatePage(ctx.store, p.space, 'setup:' + ctx.actor + ':' + p.op, [])
+  }),
+  pages: endpoint(
+    z.strictObject({ space: numeric, title: z.string().trim().max(250) }),
+    async (ctx, p) => {
+      await administrator(ctx)
+      return pages(p.space, p.title)
+    },
+  ),
+  people: endpoint(z.strictObject({ query: z.string().trim().min(2).max(150) }), async (ctx, p) => {
+    await administrator(ctx)
+    return searchPeople(p.query)
+  }),
+  check: endpoint(settings, async (ctx, p) => {
+    await administrator(ctx)
+    return checks(p, ctx.actor)
+  }),
+  configure: endpoint(z.strictObject({ ...mutation, settings }), async (ctx, p) => {
+    await administrator(ctx)
+    ensure(
+      (ctx.config?.version ?? 0) === p.version,
+      'Someone changed the setup. Refresh and compare your changes.',
+      'changed',
+    )
+    const failures = (await checks(p.settings, ctx.actor)).filter((r) => !r.ok)
+    ensure(!failures.length, failures.map((f) => f.label + ' — ' + f.message).join(' '))
+    const r = await ctx.store.append(
+      'settings',
+      'installation',
+      p.version,
+      'Configured university',
+      p.op,
+      p.settings,
+    )
+    return { version: r.version }
+  }),
+}

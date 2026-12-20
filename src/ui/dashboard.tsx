@@ -627,12 +627,19 @@ export function Summary({
                     : c.count
                       ? c.count + ' of ' + unit(c.items.length, 'file') + ' accepted'
                       : c.rule.method === 'calendar'
-                        ? unit(c.items.length, 'session')
-                        : c.rule.proof
+                        ? c.items[0]?.missing || unit(c.items.length, 'session')
+                        : c.rule.title === c.rule.proof
+                          ? undefined
+                          : c.rule.proof
                 const to =
-                  task && !archived && ['Received', 'Requested', 'Returned'].includes(c.status)
-                    ? requestPath(s.id, task.id)
-                    : route + '/' + c.id
+                  c.status === 'Baseline needed' &&
+                  c.items[0]?.missing &&
+                  planned &&
+                  c.rule.method === 'calendar'
+                    ? base + '/scope'
+                    : task && !archived && ['Received', 'Requested', 'Returned'].includes(c.status)
+                      ? requestPath(s.id, task.id)
+                      : route + '/' + c.id
                 const Icon =
                   c.rule.method === 'staff'
                     ? Users

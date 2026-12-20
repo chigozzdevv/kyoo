@@ -471,7 +471,12 @@ function EditionDetail({
         </Section>
         {ed.rules.map((r) => (
           <Btn className="qa-workrow qa-docline" key={r.id} onClick={() => pick(r)}>
-            <Pair title={r.title} sub={(r.internal ? 'University addition · ' : '') + r.proof} />
+            <Pair
+              title={r.title}
+              sub={[r.internal && 'University addition', r.title !== r.proof && r.proof]
+                .filter(Boolean)
+                .join(' · ')}
+            />
             <span className="qa-ref">{r.clause}</span>
             <ChevronRight />
           </Btn>

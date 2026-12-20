@@ -45,7 +45,6 @@ import {
   Note,
   Pair,
   Title,
-  Who,
   Work,
 } from './parts'
 import { unit } from './planning'
@@ -92,10 +91,10 @@ const status = (t: Ticket) =>
         : unit(openItems(t), 'file') + ' pending'
 function instruction({ need }: Entry) {
   if (need.kind !== 'exam') return need.reason
-  if (/duplicate/i.test(need.reason)) return 'Duplicate paper'
+  if (/duplicate/i.test(need.reason)) return 'The original duplicates another paper.'
   if (/session does not match/i.test(need.reason)) {
     const session = need.period?.split(' · ')[0]
-    if (session) return 'Wrong session · ' + session + ' needed.'
+    if (session) return 'The original is from another session.'
   }
   return need.reason
 }
@@ -549,14 +548,20 @@ function Task(props: Props) {
             {pending.need.code ? 'Review ' + pending.need.code : 'Review file'}
           </Next>
         ) : respond ? (
-          <Next to={route(t) + '/reply'}>Provide files</Next>
+          <Next to={route(t) + '/reply'}>
+            {t.status === 'Changes requested'
+              ? 'Replace returned files'
+              : openItems(t) === 1
+                ? 'Provide file'
+                : 'Provide files'}
+          </Next>
         ) : d.staff ? (
           <Next to={toReview(t)}>
             {t.purpose === 'finding'
               ? 'View finding'
               : t.purpose
                 ? 'View submission'
-                : 'View checklist'}
+                : 'View requirement'}
           </Next>
         ) : (
           <Btn to="requests">All requests</Btn>
@@ -576,7 +581,7 @@ function Task(props: Props) {
 }
 
 function Reply({ data: d, reload }: Props) {
-  const { auth, go, notify } = useDesk()
+  const { go, notify } = useDesk()
   const t = d.info
   const [note, edit] = useState(d.draftNote)
   const [search, find] = useState('')
@@ -602,14 +607,10 @@ function Reply({ data: d, reload }: Props) {
     })
   return (
     <main className="qa-center qa-dialog qa-arrive">
-      <div className="qa-spread">
-        <Who actor={auth.actor} job="Contributor" />
-        <Badge tone="info">
-          <Inbox />
-          {t.requestKey}
-        </Badge>
-      </div>
-      <Title sub={[t.name, period(d), due(t)].join(' · ')}>
+      <Title
+        action={<Badge tone="info">{t.requestKey}</Badge>}
+        sub={[t.name, period(d), due(t)].join(' · ')}
+      >
         {t.status === 'Changes requested' ? 'Changes requested' : title(d)}
       </Title>
       {d.note && <Note icon={MessageSquare}>{d.note}</Note>}
@@ -754,7 +755,9 @@ function Reply({ data: d, reload }: Props) {
           {prepared.length > 30
             ? 'Send first 30 files'
             : prepared.length
-              ? 'Send ' + unit(prepared.length, 'file')
+              ? (prepared.every((i) => i.rounds.at(-1)?.review?.decision === 'returned')
+                  ? 'Resubmit '
+                  : 'Send ') + unit(prepared.length, 'file')
               : outstanding.length === 1
                 ? 'Send file'
                 : 'Send files'}
@@ -764,16 +767,12 @@ function Reply({ data: d, reload }: Props) {
   )
 }
 function Thanks({ data: d }: Props) {
-  const { auth } = useDesk()
   const t = d.info
   const left = d.items.filter((i) => i.ready).length
   return (
     <main className="qa-center qa-dialog">
-      <div className="qa-topline">
-        <Who actor={auth.actor} job="Contributor" />
-        <Badge tone="info">{t.requestKey}</Badge>
-      </div>
       <Title
+        action={<Badge tone="info">{t.requestKey}</Badge>}
         sub={
           unit(t.pending, 'file') +
           ' awaiting review' +
@@ -811,6 +810,13 @@ function compare(i: Entry) {
     )
   const a = fields(original?.points || []),
     b = fields(latest.points)
+  const [session, semester] = i.need.period.split(' · ')
+  if (i.need.kind === 'exam') {
+    a.clear()
+    if (i.need.code) a.set('Course code', i.need.code)
+    if (session) a.set('Session', session)
+    if (semester) a.set('Semester', semester)
+  }
   const labels =
     i.need.kind === 'exam'
       ? ['Course code', 'Session', 'Semester']
@@ -820,13 +826,18 @@ function compare(i: Entry) {
       after = b.get(name)
     return [
       name === 'Course code' ? 'Course' : name,
-      <span key={name + 'prior'} className={before && before !== after ? 'qa-issue' : 'qa-dim'}>
+      <span
+        key={name + 'prior'}
+        className={i.need.kind !== 'exam' && before && before !== after ? 'qa-issue' : 'qa-dim'}
+      >
         {before || 'Unavailable'}
       </span>,
-      after && before !== after && latest.result === 'match' ? (
+      after && latest.result === 'match' && (i.need.kind === 'exam' || before !== after) ? (
         <span key={name + 'now'} className="qa-difference">
           <Check />
-          <span>{after}</span>
+          <span>
+            {name === 'Semester' ? after.charAt(0).toUpperCase() + after.slice(1) : after}
+          </span>
         </span>
       ) : (
         after || 'Check source'
@@ -960,8 +971,11 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
               <Chevron />
             </Btn>
           )}
-          {current && i.original && !view && (
-            <Grid columns={['Check', 'Original', 'Submitted']} rows={compare(i)} />
+          {current && (i.original || i.need.kind === 'exam') && !view && (
+            <Grid
+              columns={['Check', i.need.kind === 'exam' ? 'Expected' : 'Original', 'Submitted']}
+              rows={compare(i)}
+            />
           )}
           {view && (
             <Inspect
@@ -1077,7 +1091,11 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
               className="qa-lean"
               to={t.purpose ? toReview(t) : toReview(t) + '/item/' + i.need.id}
             >
-              {t.purpose === 'support' ? 'View submission' : 'View finding'}
+              {t.purpose === 'support'
+                ? 'View submission'
+                : t.purpose
+                  ? 'View finding'
+                  : 'View checklist entry'}
             </Btn>
             {!t.purpose && (
               <Btn className="qa-lean" to={toReview(t) + '/source'}>

@@ -3,7 +3,6 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
-  CircleDot,
   Clock3,
   Inbox,
   MessageSquare,
@@ -11,11 +10,11 @@ import {
   Send,
   Undo2,
 } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { academic, canPlan, today } from '../shared/access'
 import { ensure } from '../shared/errors'
 import { distinct, requestPath, reviewPath, rulePath } from '../shared/review'
-import { baseRef, labelAt, type RecordInfo, type Ref, revKey } from '../shared/source'
+import { baseRef, fileLabel, labelAt, type RecordInfo, type Ref, revKey } from '../shared/source'
 import { jobTone, needTitle, type Ticket } from '../shared/work'
 import {
   call,
@@ -26,8 +25,9 @@ import {
   useAction,
   useDesk,
   useLoad,
+  useProtect,
 } from './client'
-import { type Attention, Overview, ReviewPage, who } from './dashboard'
+import { type Attention, Overview, ReviewPage, Status, who } from './dashboard'
 import { askTitle, Grid, Manual, needsSource, recommended, termTitle } from './evidence'
 import { paper } from './illustration'
 import { Updates } from './notifications'
@@ -463,7 +463,15 @@ function Task(props: Props) {
   const { auth } = useDesk()
   const t = d.info
   const respond = d.respond && d.items.some((i) => i.ready)
-  const pending = d.items.find((i) => i.rounds.length && !i.rounds.at(-1)?.review)
+  const pending =
+    d.staff &&
+    auth.roles.includes('reviewer') &&
+    t.phase === 'open' &&
+    !t.issue &&
+    d.items.find((i) => {
+      const latest = i.rounds.at(-1)
+      return latest && !latest.review && !(d.separate && latest.mine)
+    })
   return (
     <ReviewPage>
       <div className="qa-topline">
@@ -471,41 +479,45 @@ function Task(props: Props) {
         <Badge tone={jobTone(t.status)}>{t.status}</Badge>
       </div>
       <Title
-        sub={[t.requestKey && 'Jira · ' + t.requestKey, t.name, period(d)]
+        sub={[t.name, period(d), d.staff && t.assigned, !closed(t) && due(t)]
           .filter(Boolean)
           .join(' · ')}
       >
-        {title(d)}
+        {t.rule}
       </Title>
-      <div className="qa-preview qa-spread">
-        <Who
-          actor={{ id: '', name: t.assigned }}
-          job={t.check === 'exam' ? 'Exam papers' : 'Contributor'}
-        />
-        <span className="qa-micro">{due(t)}</span>
-      </div>
       {d.note && <Note icon={MessageSquare}>{d.note}</Note>}
       <div className="qa-table qa-ruleline">
         {d.items.map((i) => {
           const latest = i.rounds.at(-1)
-          const approved = latest?.review?.decision === 'accepted'
+          const response = latest?.review?.decision
+          const mine = latest?.mine && d.separate
           return (
             <Card
               key={i.need.id}
               title={caption(i)}
               sub={
-                latest
-                  ? approved
-                    ? 'Accepted'
-                    : latest.review?.decision === 'returned'
-                      ? latest.review.reason || 'Returned for changes'
-                      : 'Waiting for Academic Planning'
-                  : i.need.reason
+                (response === 'returned' && latest?.review?.reason) ||
+                (!latest
+                  ? i.need.reason
+                  : latest?.record && latest.proof
+                    ? fileLabel(latest.record.title) + ' · ' + labelAt(latest.proof)
+                    : undefined)
               }
               right={
-                <span className={'qa-icon ' + (approved ? 'qa-ok' : '')}>
-                  {approved ? <CheckCircle2 /> : latest && !i.ready ? <CircleDot /> : <Clock3 />}
-                </span>
+                response === 'accepted' ? (
+                  <Status value="Accepted" tone="ok" />
+                ) : t.phase === 'withdrawn' ? (
+                  <Status value="Withdrawn" />
+                ) : response === 'returned' ? (
+                  <Status value="Changes requested" tone="issue" />
+                ) : latest ? (
+                  <Status
+                    value={d.staff && mine ? 'Another reviewer needed' : 'Awaiting review'}
+                    tone="pend"
+                  />
+                ) : (
+                  <Status value="Waiting for file" />
+                )
               }
               to={route(t) + '/entry/' + i.need.id}
             />
@@ -514,33 +526,37 @@ function Task(props: Props) {
       </div>
       <Footer>
         <span className="qa-hint">
-          {closed(t)
-            ? t.status
-            : [
-                t.pending ? unit(t.pending, 'file') + ' to review' : '',
-                openItems(t) ? unit(openItems(t), 'file') + ' outstanding' : '',
-              ]
-                .filter(Boolean)
-                .join(' · ') || 'No files outstanding'}
+          {t.phase === 'withdrawn'
+            ? 'Request withdrawn'
+            : t.accepted + ' of ' + unit(t.total, 'file') + ' accepted'}
         </span>
-        {d.staff && pending && auth.roles.includes('reviewer') ? (
-          <Next to={route(t) + '/entry/' + pending.need.id}>Review submission</Next>
+        {pending ? (
+          <Next to={route(t) + '/entry/' + pending.need.id}>
+            {pending.need.code ? 'Review ' + pending.need.code : 'Review file'}
+          </Next>
         ) : respond ? (
           <Next to={route(t) + '/reply'}>Provide files</Next>
         ) : d.staff ? (
-          <Btn to={toReview(t)}>
+          <Next to={toReview(t)}>
             {t.purpose === 'finding'
               ? 'View finding'
               : t.purpose
                 ? 'View submission'
                 : 'View checklist'}
-          </Btn>
+          </Next>
         ) : (
           <Btn to="requests">All requests</Btn>
         )}
       </Footer>
       {d.staff && respond && pending && <Btn to={route(t) + '/reply'}>Provide remaining files</Btn>}
-      <ActionPanel {...props} />
+      {t.issue || t.phase !== 'open' ? (
+        <ActionPanel {...props} />
+      ) : (
+        <details className="ky-detail">
+          <summary>{t.requestKey ? 'Jira · ' + t.requestKey : 'Request details'}</summary>
+          <ActionPanel {...props} />
+        </details>
+      )}
     </ReviewPage>
   )
 }
@@ -554,6 +570,7 @@ function Reply({ data: d, reload }: Props) {
   const { run, error, pending } = useAction()
   const prepared = d.items.filter((i) => i.ready && i.draft)
   const waiting = d.items.filter((i) => !i.ready)
+  const release = useProtect(note !== d.draftNote || pending)
   const save = (item?: string, file?: RecordInfo) =>
     void run(async () => {
       const result = await call('responseDraft', {
@@ -606,7 +623,7 @@ function Reply({ data: d, reload }: Props) {
                   <div className="ky-options">
                     <Btn className="qa-lean" onClick={() => show(i.draft?.proof)}>
                       <CheckCircle2 />
-                      {i.draft.record.title} · {labelAt(i.draft.proof)}
+                      {fileLabel(i.draft.record.title)} · {labelAt(i.draft.proof)}
                     </Btn>
                     <Btn className="qa-subtle" disabled={pending} onClick={() => save(id)}>
                       Remove
@@ -685,8 +702,8 @@ function Reply({ data: d, reload }: Props) {
         </div>
       )}
       <details className="ky-detail" open={!!d.draftNote}>
-        <summary>Note for Academic Planning</summary>
-        <Memo label="Note (optional)" value={note} set={edit} limit={1700} />
+        <summary>Add a note</summary>
+        <Memo label="Message to Academic Planning" value={note} set={edit} limit={1700} />
         <Btn className="qa-lean" onClick={() => save()} disabled={pending}>
           Save note
         </Btn>
@@ -716,11 +733,16 @@ function Reply({ data: d, reload }: Props) {
                 note,
                 items: prepared.slice(0, 30).map((i) => i.need.id),
               })
-              go(route(t) + '/sent')
+              release()
+              go(route(t) + '/sent', true)
             })
           }
         >
-          {prepared.length > 30 ? 'Submit first 30 files' : 'Submit files'}
+          {prepared.length > 30
+            ? 'Send first 30 files'
+            : prepared.length
+              ? 'Send ' + unit(prepared.length, 'file')
+              : 'Send files'}
         </Next>
       </Footer>
     </main>
@@ -747,7 +769,7 @@ function Thanks({ data: d }: Props) {
       </Title>
       <div className="qa-table qa-ruleline">
         {d.items
-          .filter((i) => !i.ready)
+          .filter((i) => !i.ready && !i.rounds.at(-1)?.review)
           .map((i) => (
             <Card key={i.need.id} title={caption(i)} to={route(t) + '/entry/' + i.need.id} />
           ))}
@@ -805,15 +827,17 @@ function compare(i: Entry) {
 }
 function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
   const { go, auth, notify } = useDesk()
-  const t = d.info,
-    latest = i.rounds.at(-1)
+  const t = d.info
+  const latest = i.rounds.at(-1)
+  const previous = i.rounds.at(-2)?.review
+  const current = i.candidate
   const [view, show] = useState<Ref>()
-  const [returning, back] = useState(false)
+  const [mode, setMode] = useState<'review' | 'return' | 'accept'>('review')
   const [reason, note] = useState('')
   const [request, edit] = useState('')
   const [chosen, select] = useState<string[]>([])
-  const { pending, run, error } = useAction()
-  const current = i.candidate
+  const { pending, run, error, warn } = useAction()
+  const separate = d.separate && latest?.mine
   const decide =
     d.staff &&
     auth.roles.includes('reviewer') &&
@@ -821,21 +845,39 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
     latest &&
     !latest.review &&
     !t.issue
-  const separate = d.separate && latest?.mine
   const checks = d.rule?.checks || []
-  const manual = current?.result === 'question' || checks.length > 0 || i.need.kind === 'baseline'
-  const next = d.items.find((v) => v !== i && v.rounds.length && !v.rounds.at(-1)?.review)
-  const accept = (reject: boolean) =>
+  const manual =
+    current?.result === 'question' || checks.length > 0 || i.need.kind === 'baseline' || !!t.purpose
+  const selected = current && view && revKey(view) === revKey(current.proof)
+  const other = current && view && !selected
+  const blocked =
+    !current ||
+    current.stale ||
+    current.result === 'wrong' ||
+    current.result === 'unreadable' ||
+    !!other
+  const release = useProtect(!!(request.trim() || reason.trim() || chosen.length || pending))
+  const panel = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (mode !== 'review') panel.current?.querySelector<HTMLElement>('input, textarea')?.focus()
+  }, [mode])
+  const preview = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (view) preview.current?.scrollIntoView({ block: 'nearest' })
+  }, [view])
+  const change = (m: typeof mode) => {
+    warn('')
+    setMode(m)
+  }
+  const save = (action: 'return' | 'accept') =>
     void run(async () => {
+      const reject = action === 'return'
       ensure(latest, 'Refresh this request to check the latest response.')
       if (reject) ensure(request.trim().length >= 4, 'Tell the contributor what needs to change.')
       else {
-        ensure(current && !current.stale, 'Inspect the current response.')
-        ensure(chosen.length === checks.length, 'Confirm each check before approving.')
-        ensure(
-          !manual || reason.trim().length >= 8,
-          'Explain what you verified and cite the relevant source locations.',
-        )
+        ensure(!blocked, 'Open the current response before accepting it.')
+        ensure(chosen.length === checks.length, 'Confirm each check before accepting.')
+        ensure(!manual || reason.trim().length >= 8, 'Say what you checked and where you found it.')
       }
       const result = await call('decideResponse', {
         ...write(t),
@@ -851,209 +893,210 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
               },
             },
       })
-      go(next ? route(t) + '/entry/' + next.need.id : route(t) + '/summary')
-      notify(
-        result.issue
-          ? 'Decision saved. ' + result.issue
-          : reject
-            ? 'Returned for changes.'
-            : 'Evidence approved.',
-      )
+      release()
+      go(route(t) + '/summary', true)
+      if (result.issue) notify('Decision saved. ' + result.issue)
     })
+  const canDecide = decide && !separate
+  const receipt = latest?.review
+  const badge =
+    receipt?.decision === 'accepted'
+      ? 'Accepted'
+      : receipt
+        ? 'Changes requested'
+        : t.phase === 'withdrawn'
+          ? 'Withdrawn'
+          : latest
+            ? 'Awaiting review'
+            : 'Waiting for file'
+  const info =
+    current ??
+    (latest?.record && latest.proof ? { record: latest.record, proof: latest.proof } : undefined)
+  const timeline = i.rounds.length > 1 || !!receipt
+  const context = [t.name, termTitle(i.need.period) || t.cycle, d.staff && t.assigned]
+    .filter(Boolean)
+    .join(' · ')
   return (
     <ReviewPage>
       <div className="qa-topline">
-        <Back to={route(t) + '/summary'}>
-          {t.requestKey ? 'Jira · ' + t.requestKey : 'Request'}
-        </Back>
-        {d.staff && !returning && !t.purpose && (
-          <Btn className="qa-subtle" to={toReview(t) + '/source'}>
-            <BookOpen /> Source
-          </Btn>
-        )}
+        <Back to={route(t) + '/summary'}>{t.requestKey || 'Request'}</Back>
+        <Badge tone={receipt?.decision === 'accepted' ? 'ok' : receipt ? 'warn' : 'info'}>
+          {badge}
+        </Badge>
       </div>
-      <Title sub={[t.name, t.assigned, termTitle(i.need.period) || t.cycle].join(' · ')}>
-        {returning
-          ? 'Return for changes'
-          : !decide
-            ? caption(i)
-            : i.need.kind === 'exam'
-              ? 'Review exam papers'
-              : t.check === 'staff'
-                ? 'Review staff list'
-                : 'Review submission'}
-      </Title>
-      {returning ? (
-        <>
-          <div className="qa-byfile qa-ruleline">
-            <Card title={caption(i)} sub={i.need.reason} />
-          </div>
-          <Memo label="What needs to change?" value={request} set={edit} />
-        </>
-      ) : (
-        <>
-          {current ? (
-            <section className="qa-block qa-comparison">
-              {decide && <h2>{caption(i)}</h2>}
-              <Btn
-                className="qa-replacement"
-                aria-label={'Check replacement for ' + caption(i)}
-                onClick={() => show(current.proof)}
-              >
-                {paper}
-                <Pair
-                  title={current.record.title}
-                  sub={'Version ' + current.proof.version + ' · ' + current.location}
-                />
-                <Chevron />
-              </Btn>
-              <Grid columns={['Check', 'Original', 'Submitted']} rows={compare(i)} />
-              <Note tone={current.stale ? 'qa-issue' : 'qa-dim'}>
-                {current.stale
-                  ? 'The submitted record changed. Return it for a fresh response.'
-                  : current.reason}
-              </Note>
-            </section>
-          ) : (
-            <Note>{i.need.reason}</Note>
+      <Title sub={context}>{i.need.code ? needTitle(i.need) : i.need.title}</Title>
+      {receipt?.decision === 'returned' && receipt.reason && (
+        <Note icon={MessageSquare}>{receipt.reason}</Note>
+      )}
+      {!receipt && previous?.decision === 'returned' && previous.reason && (
+        <Note icon={MessageSquare}>Requested change · {previous.reason}</Note>
+      )}
+      {latest?.note && <Note icon={MessageSquare}>{latest.note}</Note>}
+      {!latest && <Note>{i.need.reason}</Note>}
+      {info && (
+        <div className="qa-block qa-comparison" ref={preview}>
+          <Btn
+            className="qa-replacement"
+            aria-expanded={!!(view && revKey(view) === revKey(info.proof))}
+            onClick={() =>
+              show(view && revKey(view) === revKey(info.proof) ? undefined : info.proof)
+            }
+          >
+            {paper}
+            <Pair title={fileLabel(info.record.title)} sub={labelAt(info.proof)} />
+            <span className="qa-work-link">
+              {view && revKey(view) === revKey(info.proof) ? 'Close file' : 'View file'}
+            </span>
+            <Chevron />
+          </Btn>
+          {current && i.original && !view && (
+            <Grid columns={['Check', 'Original', 'Submitted']} rows={compare(i)} />
           )}
-          {d.staff && latest && !current && (
-            <Note tone="qa-issue">
-              You cannot open the submitted version. Ask for source access or return the file with a
-              reason.
-            </Note>
-          )}
-          {latest?.note && <Note icon={MessageSquare}>{latest.note}</Note>}
-          <div className="ky-options">
-            {i.original && (
-              <Btn className="qa-lean" onClick={() => show(i.original?.proof)}>
-                Original · {labelAt(i.original.proof)}
-              </Btn>
-            )}
-            {i.original?.duplicateOf && (
-              <Btn className="qa-lean" onClick={() => show(i.original?.duplicateOf)}>
-                Compare duplicate
-              </Btn>
-            )}
-            {i.basis && (
-              <Btn className="qa-lean" onClick={() => show(i.basis?.proof)}>
-                Timetable · {i.basis.location || labelAt(i.basis.proof)}
-              </Btn>
-            )}
-            {d.staff && (
-              <Btn
-                className="qa-lean"
-                to={t.purpose ? toReview(t) : toReview(t) + '/item/' + i.need.id}
-              >
-                {t.purpose === 'support' ? 'View submission' : 'View finding'}
-              </Btn>
-            )}
-          </div>
           {view && (
-            <Inspect key={revKey(view)} source={view} close={() => show(undefined)} history />
+            <Inspect
+              key={revKey(view)}
+              source={view}
+              close={() => show(undefined)}
+              history
+              compact
+            />
           )}
-          {i.rounds.length > 0 && (
-            <details className="ky-detail" open={i.rounds.length > 1 || !decide}>
-              <summary>Response history · {i.rounds.length}</summary>
-              <div className="qa-table qa-ruleline">
-                {[...i.rounds].reverse().map((r, index) => (
-                  <Card
-                    key={r.at}
-                    title={r.record?.title || 'Response ' + (i.rounds.length - index)}
-                    sub={[
-                      r.proof && labelAt(r.proof),
-                      new Date(r.at).toLocaleString(),
-                      r.actor,
-                      r.review?.decision || 'Awaiting review',
-                      r.review?.reason,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                    onClick={r.proof ? () => show(r.proof) : undefined}
-                  />
-                ))}
-              </div>
-            </details>
-          )}
-          {decide && i.need.kind === 'baseline' && d.programme && (
-            <Btn
-              to={
-                'programmes/' +
-                d.programme +
-                '/timetable/' +
-                t.review +
-                '/' +
-                t.id +
-                '/' +
-                i.need.id
-              }
-            >
-              Verify in programme timetable
+        </div>
+      )}
+      {decide && !current && (
+        <Note tone="qa-issue">Ask for file access or return this file for changes.</Note>
+      )}
+      {current &&
+        decide &&
+        (current.stale ? (
+          <Note tone="qa-issue">The submitted file changed. Ask for a new copy.</Note>
+        ) : other ? (
+          <Note>
+            Viewing a different version.{' '}
+            <Btn className="qa-lean" onClick={() => show(current.proof)}>
+              Open submitted file
             </Btn>
-          )}
-          {decide && manual && (
+          </Note>
+        ) : current.result !== 'match' || !i.original ? (
+          <Note tone={current.result === 'match' ? 'qa-ok' : 'qa-issue'}>{current.reason}</Note>
+        ) : null)}
+      {decide && separate && <Note>A different reviewer must decide files you supplied.</Note>}
+      {t.issue && <Note tone="qa-issue">{t.issue}</Note>}
+      {decide && i.need.kind === 'baseline' && d.programme && (
+        <Btn
+          to={'programmes/' + d.programme + '/timetable/' + t.review + '/' + t.id + '/' + i.need.id}
+        >
+          Verify in programme timetable
+        </Btn>
+      )}
+      {canDecide && mode !== 'review' && (
+        <div className="ky-stack" ref={panel}>
+          {mode === 'return' ? (
+            <Memo label="What should the contributor change?" value={request} set={edit} />
+          ) : (
             <Manual checks={checks} chosen={chosen} set={select} reason={reason} note={note} />
           )}
-          {decide && openItems(t) > 0 && (
-            <Note tone="qa-issue" icon={Clock3}>
-              {unit(openItems(t), 'file')} still outstanding on this request.
-            </Note>
-          )}
-          {decide && separate && (
-            <Note>A different reviewer needs to decide the evidence you supplied.</Note>
-          )}
-          {t.issue && <Note tone="qa-issue">{t.issue}</Note>}
-        </>
+        </div>
       )}
       <Feedback pending={pending} error={error}>
         <Btn className="qa-lean" onClick={reload}>
-          Refresh
+          Refresh request
         </Btn>
       </Feedback>
-      {decide && !returning && current && view && revKey(view) !== revKey(current.proof) && (
-        <Note>
-          You're comparing another record.{' '}
-          <Btn className="qa-lean" onClick={() => show(current.proof)}>
-            Review the submitted version
-          </Btn>
-        </Note>
-      )}
-      {decide && !separate ? (
-        <Footer>
-          {returning ? (
+      {canDecide ? (
+        <div className="qa-footer qa-footline ky-decision">
+          {mode === 'review' ? (
             <>
-              <Btn className="qa-subtle" onClick={() => back(false)}>
-                Cancel
-              </Btn>
-              <Next icon={Undo2} disabled={pending} onClick={() => accept(true)}>
-                Return to sender
-              </Next>
-            </>
-          ) : (
-            <>
-              <Btn disabled={pending} onClick={() => back(true)}>
+              <Btn disabled={pending} onClick={() => change('return')}>
                 Return for changes
               </Btn>
               <Next
                 icon={Check}
-                disabled={
-                  pending ||
-                  !current ||
-                  current.stale ||
-                  !!(view && revKey(view) !== revKey(current.proof))
-                }
-                onClick={() => accept(false)}
+                disabled={pending || blocked}
+                onClick={() => (manual ? change('accept') : save('accept'))}
               >
-                {t.check === 'staff' ? 'Approve staff list' : 'Approve 1 file'}
+                Accept file
               </Next>
             </>
+          ) : (
+            <>
+              <Btn className="qa-subtle" disabled={pending} onClick={() => change('review')}>
+                Cancel
+              </Btn>
+              {mode === 'return' ? (
+                <Next icon={Undo2} disabled={pending} onClick={() => save('return')}>
+                  Send feedback
+                </Next>
+              ) : (
+                <Next icon={Check} disabled={pending || blocked} onClick={() => save('accept')}>
+                  Confirm acceptance
+                </Next>
+              )}
+            </>
           )}
-        </Footer>
+        </div>
       ) : (
         <Footer>
           <Btn to={route(t) + '/summary'}>Back to request</Btn>
-          {i.ready && d.respond && <Next to={route(t) + '/reply'}>Provide files</Next>}
+          {i.ready && d.respond && (
+            <Next to={route(t) + '/reply'}>{receipt ? 'Send replacement' : 'Provide files'}</Next>
+          )}
         </Footer>
+      )}
+      {d.staff && (
+        <div className="ky-options">
+          {i.original && (
+            <Btn className="qa-lean" onClick={() => show(i.original?.proof)}>
+              Original file
+            </Btn>
+          )}
+          {i.original?.duplicateOf && (
+            <Btn className="qa-lean" onClick={() => show(i.original?.duplicateOf)}>
+              Compare duplicate
+            </Btn>
+          )}
+          {i.basis && (
+            <Btn className="qa-lean" onClick={() => show(i.basis?.proof)}>
+              Timetable
+            </Btn>
+          )}
+          <Btn
+            className="qa-lean"
+            to={t.purpose ? toReview(t) : toReview(t) + '/item/' + i.need.id}
+          >
+            {t.purpose === 'support' ? 'View submission' : 'View finding'}
+          </Btn>
+          {!t.purpose && (
+            <Btn className="qa-lean" to={toReview(t) + '/source'}>
+              <BookOpen /> Requirement
+            </Btn>
+          )}
+        </div>
+      )}
+      {timeline && (
+        <details className="ky-detail">
+          <summary>Response history · {i.rounds.length}</summary>
+          <div className="qa-table qa-ruleline">
+            {[...i.rounds].reverse().map((r, index) => (
+              <Card
+                key={r.at}
+                title={
+                  r.record ? fileLabel(r.record.title) : 'Response ' + (i.rounds.length - index)
+                }
+                sub={[
+                  r.proof && labelAt(r.proof),
+                  new Date(r.at).toLocaleString(),
+                  r.actor,
+                  r.review?.decision || 'Awaiting review',
+                  r.review?.reason,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                onClick={r.proof ? () => show(r.proof) : undefined}
+              />
+            ))}
+          </div>
+        </details>
       )}
     </ReviewPage>
   )
@@ -1074,9 +1117,11 @@ function ViewRequest({ id, work }: { id: string; work: string }) {
     )
   const data = state.data,
     props = { data, reload: state.retry }
-  if (data.mine && path[3] === 'sent') return <Thanks {...props} />
+  if (data.mine && path[3] === 'sent' && data.info.pending && data.info.phase === 'open')
+    return <Thanks {...props} />
   const entry = data.items.find((i) => i.need.id === path[4])
-  if (path[3] === 'entry' && entry) return <EntryPage {...props} entry={entry} />
+  if (path[3] === 'entry' && entry)
+    return <EntryPage key={entry.need.id} {...props} entry={entry} />
   if (
     data.respond &&
     data.items.some((i) => i.ready) &&

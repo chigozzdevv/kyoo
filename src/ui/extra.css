@@ -36,6 +36,15 @@ body{margin-left:var(--ky-frame-left,0px);width:var(--ky-frame-width,auto)}
 #qa-desk .ky-result{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--qa-hair);flex-wrap:wrap;padding-bottom:6px}
 #qa-desk .ky-result>.qa-cardrow{flex:1 1 280px;border:0}
 #qa-desk .ky-inspect{padding:20px;border:1px solid var(--qa-rule);border-radius:9px}
+#qa-desk .ky-inspect-compact{gap:9px;padding:13px 16px}
+#qa-desk .ky-inspect-compact .ky-text{border:0;border-radius:0;padding:0;max-height:clamp(155px,25vh,280px);line-height:1.55}
+#qa-desk .ky-decision{gap:10px;flex-wrap:wrap}
+#qa-desk .ky-decision .qa-b{margin-inline:0;min-width:0}
+#qa-desk .qa-replacement .qa-work-link{display:inline-flex;flex:none}
+@container qa (max-width: 530px){
+ #qa-desk .ky-decision .qa-b{flex:1 1 auto;padding-inline:9px;font-size:13px}
+ #qa-desk .qa-replacement .qa-work-link{display:none}
+}
 #qa-desk [role="alert"]{color:var(--qa-error);white-space:pre-line;line-height:1.6}
 
 .ky-member {min-width:0;border:1px solid var(--line,#e6e9e7);border-radius:12px;padding:12px 16px;margin:0}

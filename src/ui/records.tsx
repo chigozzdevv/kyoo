@@ -22,6 +22,7 @@ import {
   baseRef,
   CHUNK,
   type Discovery,
+  fileLabel,
   labelAt,
   MAX_BYTES,
   type Proof,
@@ -315,6 +316,7 @@ export function Inspect({
   source,
   initialPart = 1,
   history = false,
+  compact = false,
   after,
   close,
   select,
@@ -322,6 +324,7 @@ export function Inspect({
   source: Ref
   initialPart?: number
   history?: boolean
+  compact?: boolean
   after?: (proof: Proof) => ReactNode
   close?: () => void
   select?: Pick
@@ -342,7 +345,7 @@ export function Inspect({
     )
   const { row } = d
   return (
-    <div className="ky-stack ky-inspect">
+    <div className={'ky-stack ky-inspect' + (compact ? ' ky-inspect-compact' : '')}>
       <Section
         action={
           close && (
@@ -352,14 +355,11 @@ export function Inspect({
           )
         }
       >
-        {row.title}
-      </Section>
-      <div className="ky-space">
-        <span className="qa-hint">
-          {labelAt(row.ref)} · {row.type.split('/').pop()} · {row.proof.size.toLocaleString()} bytes
+        <span title={row.title}>
+          {fileLabel(row.title)} · {labelAt(row.ref)}
         </span>
-        {(!history || row.ref.kind !== 'file') && <RecordLink item={row} />}
-      </div>
+      </Section>
+      {(!history || row.ref.kind !== 'file') && <RecordLink item={row} />}
       {d.issue && <Note>{d.issue}</Note>}
       {d.text && <div className="ky-wrap ky-text">{d.text}</div>}
       <div className="ky-space">

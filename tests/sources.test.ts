@@ -5,7 +5,7 @@ import { adfText, extract, storageText } from '../src/server/text'
 import { offerings } from '../src/server/timetable'
 import { expire, Transfer, temporary } from '../src/server/transfer'
 import { details, scheduleColumns } from '../src/shared/directory'
-import { CHUNK } from '../src/shared/source'
+import { CHUNK, fileLabel } from '../src/shared/source'
 import { database, sqliteQuery } from './db'
 
 const subject = details.parse({
@@ -28,6 +28,16 @@ const row = 'ILL,ILL401,Life drawing,400,2024/25,First,Yes,,2025-02-10,ILL-401'
 const parse = (...rows: string[]) =>
   offerings({ parts: [[headings, ...rows].join('\n')] }, subject, cfg)
 describe('Source provenance and schedule ingestion', () => {
+  it('hides only the Confluence upload suffix on display labels', () => {
+    expect(fileLabel('Senate · Minutes · a41bce890512.pdf')).toBe('Senate · Minutes.pdf')
+    for (const name of [
+      'December · a41bce890512',
+      'v2 · read me.pdf',
+      'Part 1 · c125.csv',
+      'Report · abcd12345678.signed.docx',
+    ])
+      expect(fileLabel(name)).toBe(name)
+  })
   it('handles text PDFs and rejects blank, inaccessible or unreadable content', async () => {
     const doc = await PDFDocument.create()
     doc.addPage().drawText('Course code: ILL401')

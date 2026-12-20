@@ -28,7 +28,7 @@ import {
   requestPath,
   reviewPath,
 } from '../shared/review'
-import { baseRef, labelAt, type RecordInfo, type Ref, revKey } from '../shared/source'
+import { baseRef, fileLabel, labelAt, type RecordInfo, type Ref, revKey } from '../shared/source'
 import { CalendarUses } from './calendars'
 import { call, Feedback, Loading, useAction, useDesk, useLoad } from './client'
 import { HistoryPage, ReviewPage, Status, Summary, touch, who, writable } from './dashboard'
@@ -118,6 +118,10 @@ export const firstOption = (i: PresentedItem) =>
   ) ||
   i.options.find((o) => !o.rejected && !o.retired && !o.stale) ||
   i.options[0]
+function evidenceLabel(i: PresentedItem) {
+  const source = firstOption(i)
+  return source && fileLabel(source.record.title) + ' · ' + labelAt(source.proof)
+}
 export const gapDescription = (i: PresentedItem) => {
   const candidate = firstOption(i)
   if (i.status === 'Changed' || i.status === 'Access needed' || i.kind === 'baseline')
@@ -177,7 +181,7 @@ export function FileRows({
               title={i.kind === 'calendar' ? i.period : i.title}
               sub={[
                 i.kind === 'calendar'
-                  ? firstOption(i)?.record.title
+                  ? evidenceLabel(i)
                   : i.course?.code || i.period || (i.options[0] ? labelAt(i.options[0].proof) : ''),
                 issues ? gapDescription(i) : '',
               ]
@@ -308,7 +312,7 @@ function RequirementActions({ r, c, readOnly, base, reload }: Context) {
             sub={unit(request.items.length, 'item') + ' · Due ' + request.due}
           />
           <Next to={requestPath(r.status.id, request.id)}>
-            {request.responses ? 'Review submission' : 'View request'}
+            {request.responses ? 'Review files' : 'View request'}
           </Next>
         </Footer>
       )}
@@ -674,7 +678,7 @@ export function Comparison({
       <Btn className="qa-preview qa-file-tile" onClick={() => set(m.proof)}>
         {paper}
         <Pair
-          title={m.record.title}
+          title={fileLabel(m.record.title)}
           sub={m.trace.via + ' · ' + labelAt(m.proof) + ' · ' + m.location}
         />
       </Btn>
@@ -750,7 +754,7 @@ export function Manual({
           ))}
         </div>
       )}
-      <Memo label="Review findings and source locations" value={reason} set={note} />
+      <Memo label="What did you verify, and where?" value={reason} set={note} />
     </div>
   )
 }
@@ -822,7 +826,7 @@ function RecordView(props: Context & { i: PresentedItem }) {
           choices={i.options.map((a) => ({
             id: revKey(a.proof),
             name:
-              a.record.title +
+              fileLabel(a.record.title) +
               ' · ' +
               labelAt(a.proof) +
               (a.retired
@@ -1041,7 +1045,7 @@ function Batch({ r, c, base, readOnly, period }: Context & { period?: string }) 
                           {i.course?.code || (i.kind === 'calendar' ? i.period : i.title)}
                         </Tick>
                         <Btn className="qa-lean" onClick={() => open(m.proof)}>
-                          {m.record.title} · {labelAt(m.proof)}
+                          {fileLabel(m.record.title)} · {labelAt(m.proof)}
                         </Btn>
                         {manual && ids.includes(i.id) && (
                           <fieldset disabled={pending} className="ky-batch-confirm">
@@ -1275,11 +1279,10 @@ function Ask({ r, c, base, reload }: Context) {
           {assigned === auth.actor.id && r.separate && (
             <Note>A different reviewer must approve files you submit.</Note>
           )}
-          <Memo label="Note (optional)" value={note} set={edit} limit={1700} />
-          <span className="qa-micro">
-            The recipient can see the requested items and this note in Kyoo. Keep private details
-            out of the note.
-          </span>
+          <details className="ky-detail">
+            <summary>Add a note</summary>
+            <Memo label="Message to the contributor" value={note} set={edit} limit={1700} />
+          </details>
         </>
       )}
       <Feedback pending={pending} error={error}>

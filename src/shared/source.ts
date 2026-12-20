@@ -33,6 +33,8 @@ export const baseRef = (r: Ref): Ref => ({
 })
 export const refKey = (r: Ref) => [r.kind, r.space, r.page, r.id].join('/')
 export const revKey = (r: Ref) => refKey(r) + '@' + r.version
+// Confluence keeps the unique suffix to prevent uploads with the same name overwriting one another.
+export const fileLabel = (name: string) => name.replace(/ · [0-9a-f]{12}(?=\.[a-z0-9]+$)/i, '')
 export const labelAt = (r: Ref) =>
   r.kind === 'jira'
     ? new Date(r.version).toISOString().slice(0, 16).replace('T', ' ')

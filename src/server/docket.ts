@@ -19,6 +19,7 @@ import { type Active, active, endpoint } from './context'
 import type { Access } from './coverage'
 import { authorizePanel, type CaseData, visitFor } from './inspections'
 import { claim, linkedFiles } from './packets'
+import { recordsOfficer, retentionReview } from './retention'
 import { loadReview, reviewer, reviews } from './reviews'
 import { issueMessage } from './tasks'
 
@@ -93,6 +94,7 @@ export async function loadCase(c: Active, p: { id: string; version: number; pack
   const stamp = { by: c.actor, at: Date.now() }
   const state: CaseData = {
     actor: c,
+    retentionYears: c.cfg.retention,
     f,
     stamp,
     process: info.guide.process,
@@ -149,6 +151,8 @@ async function docket(
     abet: state.abet,
   }
   if (unavailable) return data
+  if (recordsOfficer(c, v.guide.officer))
+    data.retention = retentionReview(row.data, c.cfg.retention, state.day)
   data.state = state.f
   data.changed = stored.filter((r) => can(r).stale).map(revKey)
   data.exhibits = v.exhibits

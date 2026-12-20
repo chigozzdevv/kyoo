@@ -20,6 +20,7 @@ import { type Authority, allow, mayShowPanel } from './authority'
 
 export type CaseData = {
   f: Follow
+  retentionYears: number
   process: Handoff['process']
   filed: string
   day: string
@@ -356,5 +357,5 @@ export function saveOutcome(c: CaseData, a: Action<'outcome'>, source: Reference
       letter.conditions.length,
     'Record each condition once.',
   )
-  f.outcome = { ...letter, source, ...c.stamp }
+  f.outcome = { ...letter, source, ...c.stamp, retentionYears: c.retentionYears }
 }

@@ -2,13 +2,14 @@ import { z } from 'zod'
 import { mapLimit } from '../integrations/http'
 import { present } from '../integrations/sources'
 import { key, today } from '../shared/access'
-import { blankFollow } from '../shared/follow'
+import { blankFollow, followPath } from '../shared/follow'
 import { type Packet, submissionPath } from '../shared/submission'
 import { mayReadEdition, sourcesOf } from './catalogue'
 import { endpoint } from './context'
 import { type CalendarRow, submissionEvents } from './deadlines'
 import { dependencies } from './docket'
 import { linkedFiles } from './packets'
+import { recordsOfficer, retentionReview } from './retention'
 import { loadReview, reviewer } from './reviews'
 export const agendaMethods = {
   calendar: endpoint(z.strictObject({ after: key.optional() }), async (ctx, p) => {
@@ -36,6 +37,20 @@ export const agendaMethods = {
           focus: true,
         })
         continue
+      }
+      if (recordsOfficer(c, list[i].data.guide?.officer)) {
+        const policy = retentionReview(row.data, c.cfg.retention, now)
+        if (policy?.ready)
+          entries.push({
+            id: row.id + '/retention',
+            review: row.id,
+            to: followPath(row.id, 'Outcome', 'monitor'),
+            title: row.data.name,
+            sub: 'Records retention review',
+            action: 'Review records',
+            due: policy.due,
+            focus: true,
+          })
       }
       for (const event of submissionEvents(row.id, row.data, list[i].data, now)) {
         if (

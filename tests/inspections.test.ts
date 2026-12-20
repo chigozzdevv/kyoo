@@ -11,6 +11,7 @@ import {
   saveOutcome,
   schedule,
 } from '../src/server/inspections'
+import { confirmRetention, recordsOfficer, retentionReview } from '../src/server/retention'
 import {
   addDays,
   blankFollow,
@@ -49,6 +50,7 @@ const day = '2026-11-20'
 const now = Date.parse(day + 'T12:00:00Z')
 const context = (): CaseData => ({
   day,
+  retentionYears: 7,
   process: 'Several visits',
   filed: '2026-11-02',
   stamp: { by: lead.actor, at: now },
@@ -130,6 +132,79 @@ function run(c: CaseData) {
   for (const action of [start, attend, shown]) runVisit(c, action, files)
   return v
 }
+describe('retention after an official decision', () => {
+  it('prevents early review, shortening the original period and overlooking a condition or report', () => {
+    const c = context()
+    const r = { follow: c.f, work: [] }
+    expect(retentionReview(r, 7, day)).toBeUndefined()
+    c.process = 'Decision only'
+    saveOutcome(c, structuredClone(decision), notice)
+    expect(retentionReview(r, 1, '2035-01-01')).toMatchObject({
+      years: 7,
+      due: '2033-11-20',
+      held: true,
+      ready: false,
+    })
+    expect(() => confirmRetention(r, 7, '2035-01-01')).toThrow(/obligations/)
+    const result = c.f.outcome
+    if (!result) throw Error('Missing decision')
+    result.conditions[0].met = {
+      actor: 'lead',
+      at: now,
+      reason: 'Verified',
+      date: day,
+      source: notice,
+    }
+    expect(retentionReview(r, 7, '2035-01-01')?.held).toBe(true)
+    if (!result.report) throw Error('Missing report')
+    result.report.filed = {
+      ...c.stamp,
+      date: day,
+      reference: 'Sent',
+      observed: 'Proof of delivery',
+      confirmed: true,
+      alreadySent: true,
+      document: proof,
+      proof,
+    }
+    expect(() => confirmRetention(r, 7, '2033-11-19')).toThrow(/elapsed/)
+    expect(retentionReview(r, 7, '2033-11-20')?.ready).toBe(true)
+    confirmRetention(r, 7, '2033-11-20')
+    expect(retentionReview(r, 10, '2033-11-20')).toMatchObject({ ready: false, due: '2036-11-20' })
+    const review = {
+      ...c.stamp,
+      source: notice,
+      notes: 'Review record',
+      date: '2033-11-20',
+      owner: 'lead',
+      next: '2034-01-01',
+      reminders: [],
+    }
+    c.f.checks.push(review)
+    expect(retentionReview(r, 7, review.date)?.ready).toBe(true)
+    c.f.checks.push({ ...review, retentionChecked: true })
+    expect(retentionReview(r, 7, review.date)).toMatchObject({
+      ready: false,
+      reviewed: review.date,
+    })
+    expect(() => confirmRetention(r, 7, review.date)).toThrow(/already/)
+    expect(result.source).toEqual(notice)
+  })
+  it('projects leap-day decisions safely and limits records decisions to the right roles', () => {
+    const c = context()
+    c.process = 'Decision only'
+    c.filed = '2024-02-29'
+    saveOutcome(c, { ...decision, letter: { ...decision.letter, date: c.filed } }, notice)
+    const r = { follow: c.f, work: [] }
+    expect(retentionReview(r, 7, day)?.due).toBe('2031-03-01')
+    expect(retentionReview(r, 8, day)?.due).toBe('2032-02-29')
+    expect(recordsOfficer(panel, 'member')).toBe(false)
+    expect(recordsOfficer(lead)).toBe(true)
+    const officer: Authority = { actor: 'assigned', roles: ['officer'] }
+    expect(recordsOfficer(officer, 'unassigned')).toBe(false)
+    expect(recordsOfficer(officer, 'assigned')).toBe(true)
+  })
+})
 describe('independent inspection records', () => {
   it('keeps a schedule history, invalidates previous sharing and blocks stale or future actions', () => {
     const c = context()

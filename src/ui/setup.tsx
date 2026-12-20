@@ -531,6 +531,10 @@ function Configure({ data: initial }: { data: Output<'setup'> }) {
           value={cfg.retention}
           set={(n) => update({ retention: Number(n) })}
         />
+        <span className="qa-hint">
+          Kyoo flags records for review after this period and keeps them while obligations remain
+          open. It never deletes evidence or decision history automatically.
+        </span>
         <Tick checked={cfg.ai} set={(ai) => update({ ai })}>
           Allow approved records to be processed by Forge-hosted AI
         </Tick>

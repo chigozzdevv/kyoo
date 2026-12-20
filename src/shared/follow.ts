@@ -164,6 +164,7 @@ export const followAction = z.discriminatedUnion('action', [
     owner: account,
     reminders,
     notes: explanation,
+    retentionChecked: z.literal(true).optional(),
     source: authorityInput,
   }),
 ])
@@ -221,6 +222,7 @@ export type Condition = {
 }
 export type Outcome = When &
   Monitoring & {
+    retentionYears?: number
     date: string
     decision: string
     source: Reference
@@ -234,7 +236,8 @@ export type Follow = {
   findings: Finding[]
   supplements: Supplement[]
   outcome?: Outcome
-  checks: (When & Monitoring & { date: string; source: Reference; notes: string })[]
+  checks: (When &
+    Monitoring & { date: string; source: Reference; notes: string; retentionChecked?: true })[]
 }
 export const blankFollow = (): Follow => ({
   visits: [],
@@ -321,7 +324,15 @@ export type CorrectiveWork = Pick<Work, 'id' | 'assigned' | 'due' | 'phase'> & {
   changed?: boolean
   record?: RecordInfo
 }
+export type RetentionReview = {
+  years: number
+  due: string
+  held: boolean
+  reviewed?: string
+  ready: boolean
+}
 export type Docket = {
+  retention?: RetentionReview
   abet: boolean
   grants: { visit: string; grant: string; until: string }[]
   state: Follow

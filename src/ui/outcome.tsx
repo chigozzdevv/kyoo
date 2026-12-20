@@ -319,6 +319,7 @@ function Monitor(props: Decided) {
   const [next, plan] = useState('')
   const [notes, write] = useState('')
   const [dirty, edit] = useState(false)
+  const [retention, checkRetention] = useState(false)
   const monitor = useMonitoring(props, currentCheck(d.state))
   const source = useCitation()
   const { pending, feedback, save } = useChange(props, dirty || source.dirty)
@@ -338,6 +339,18 @@ function Monitor(props: Decided) {
           <Input type="date" label="Next internal review" min={day} value={next} set={plan} />
         </div>
         <Memo label="Review notes" value={notes} set={write} />
+        {d.retention?.ready && (
+          <>
+            <Note>
+              This record reached its retention date on {date(d.retention.due)}. Check for holds and
+              use by other reviews. Record the university’s instructions in the notes and attach the
+              authority. Kyoo keeps the originals.
+            </Note>
+            <Tick checked={retention} set={checkRetention}>
+              I reviewed the retention requirements and recorded the university’s decision.
+            </Tick>
+          </>
+        )}
         {source.fields('Record of this review')}
         {monitor.fields}
       </div>
@@ -355,8 +368,14 @@ function Monitor(props: Decided) {
                   day && next && notes.trim().length >= 4,
                   'Enter both review dates and a summary of this check.',
                 )
+                if (retention && d.retention)
+                  ensure(
+                    day >= d.retention.due,
+                    'Record the review on or after ' + date(d.retention.due) + '.',
+                  )
                 return {
                   action: 'monitor',
+                  retentionChecked: retention ? true : undefined,
                   source: source.value(),
                   notes,
                   date: day,
@@ -455,6 +474,22 @@ export function OutcomeScreen(props: Case) {
           ],
         ]}
       </Facts>
+      {d.retention && (
+        <SourceNote
+          title={'Records retention · ' + unit(d.retention.years, 'year')}
+          sub={
+            d.retention.held
+              ? 'Keep records while obligations remain open. Review no earlier than ' +
+                date(d.retention.due) +
+                '.'
+              : d.retention.reviewed
+                ? 'Reviewed ' + date(d.retention.reviewed)
+                : d.retention.ready
+                  ? 'Due for review. Record the decision in the internal review.'
+                  : 'Review on ' + date(d.retention.due) + '. Kyoo keeps the originals.'
+          }
+        />
+      )}
       {letter.conditions.length > 0 && (
         <Group title="Conditions">
           {letter.conditions.map((c, i) =>

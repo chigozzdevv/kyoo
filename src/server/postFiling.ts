@@ -32,6 +32,7 @@ import {
   schedule,
 } from './inspections'
 import { authorityRecord, historical, onOrAfter, receive } from './officialRecord'
+import { confirmRetention, recordsOfficer } from './retention'
 import { commitReview, loadReview, reviewer } from './reviews'
 
 const label: Record<FollowAction['action'], string> = {
@@ -129,6 +130,10 @@ async function monitor(c: Active, v: LoadedCase, a: Action<'monitor' | 'fileRepo
   ensure(a.next > a.date, 'Set the next internal review after this check.')
   ensure(currentCheck(f)?.next !== a.next || a.date !== last, 'This check is already recorded.')
   checkDates(c, a)
+  if (a.retentionChecked) {
+    permit(recordsOfficer(c, v.guide.officer))
+    confirmRetention(v.row.data, c.cfg.retention, a.date)
+  }
   const { source } = await authorityRecord(c, a.source)
   const { action: _, ...record } = a
   f.checks.push({ ...record, ...v.state.stamp, source })
@@ -221,6 +226,8 @@ async function apply(c: Active, v: LoadedCase, a: FollowAction, op: string): Pro
     case 'satisfy':
     case 'monitor':
     case 'fileReport':
+      if (a.action === 'monitor' && a.retentionChecked)
+        action = 'Reviewed records and recurring obligations'
       fresh.push(...(await monitor(c, v, a)))
       break
   }

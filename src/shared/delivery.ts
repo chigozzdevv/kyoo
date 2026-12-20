@@ -24,6 +24,11 @@ export function filingLabel(...parts: string[]) {
   }
   return result.join(' · ')
 }
+export function criterionLabel(clause: string, title: string) {
+  const wording = clause.replace(/^\s*\d+(?:\.\d+)*[.)]\s+/u, '').trim()
+  if (wording && wording.toLowerCase() === title.trim().toLowerCase()) return clause.trim()
+  return filingLabel(clause, title)
+}
 type Selections = Pick<Packet, 'entries'>
 export const indexOnly = (r: Review) =>
   Boolean(r.edition.private && /\bevidence index\b/i.test(r.edition.channel))

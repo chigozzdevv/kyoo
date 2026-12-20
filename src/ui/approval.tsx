@@ -23,7 +23,7 @@ export function FileRows({ files }: { files: Enclosure[] }) {
           <div key={key}>
             <Card
               title={f.name}
-              sub={f.purpose + ' · v' + f.proof.version}
+              sub={f.purpose + ' · Confluence v' + f.proof.version}
               onClick={() => set(key === open ? '' : key)}
             />
             {open === key && <Inspect source={f.proof} history close={() => set('')} />}

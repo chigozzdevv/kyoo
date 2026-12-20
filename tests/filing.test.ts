@@ -3,7 +3,7 @@ import { cac } from '../src/forms/abet'
 import { ssf } from '../src/forms/nuc'
 import { compareSigned, outward } from '../src/server/fileChecks'
 import { confirmReceipt, deliveryFiles } from '../src/server/filing'
-import { checkGuide, filingLabel, requiredFiles } from '../src/shared/delivery'
+import { checkGuide, criterionLabel, filingLabel, requiredFiles } from '../src/shared/delivery'
 import type { Review } from '../src/shared/review'
 import { type Proof, revKey } from '../src/shared/source'
 import type { Handoff, Packet } from '../src/shared/submission'
@@ -14,6 +14,12 @@ it('keeps version labels distinct without repeating an edition or clause', () =>
     'Board · 2026 · Semester review',
   )
   expect(filingLabel('Teaching · History', 'Teaching · History')).toBe('Teaching · History')
+  expect(criterionLabel('1. Academic calendars', 'Academic calendars')).toBe(
+    '1. Academic calendars',
+  )
+  expect(criterionLabel('2.1. Programme overview', 'Programme')).toBe(
+    '2.1. Programme overview · Programme',
+  )
   expect(filingLabel('Board', '2025', '2026')).toBe('Board · 2025 · 2026')
 })
 const file = (n: number): Proof => ({

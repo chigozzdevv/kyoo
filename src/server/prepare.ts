@@ -5,7 +5,7 @@ import { checkHome } from '../integrations/setup'
 import { present, rawSource, readSource, writeFile } from '../integrations/sources'
 import { academic } from '../shared/access'
 import type { CreditMap } from '../shared/credits'
-import { filingLabel } from '../shared/delivery'
+import { criterionLabel, filingLabel } from '../shared/delivery'
 import { ensure } from '../shared/errors'
 import { accepted, type Review } from '../shared/review'
 import { labelAt, revKey } from '../shared/source'
@@ -58,7 +58,7 @@ export async function evidenceIndex(c: Active, r: Review, p: Packet) {
   for (const check of currentRules(r)) {
     const rule = r.edition.rules.find((f) => f.id === check.id)
     ensure(rule, 'Restore the criterion mapping before preparing the index.')
-    sheets.titleLine(filingLabel(cleanName(rule.clause), cleanName(rule.title)), rule.id)
+    sheets.titleLine(criterionLabel(cleanName(rule.clause), cleanName(rule.title)), rule.id)
     if (check.exception) {
       sheets.text('Documented exception', rule.id)
       continue

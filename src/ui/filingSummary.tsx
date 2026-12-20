@@ -37,7 +37,7 @@ function Internal({ p }: { p: PacketInfo }) {
     <Group title="Internal review">
       <Card
         title="Approved evidence"
-        sub={unit(p.available.length, 'source record') + ' · Checklist v' + p.number}
+        sub={unit(p.available.length, 'source record') + ' · Evidence v' + p.number}
         icon={<BoxIcon icon={Folders} />}
         to={base + '/sources'}
       />

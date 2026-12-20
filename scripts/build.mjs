@@ -10,6 +10,7 @@ const result = await build({
   target: 'node24',
   format: 'esm',
   packages: 'external',
+  loader: { '.ttf': 'dataurl' },
   outfile: 'src/bundle.js',
   metafile: true,
 })

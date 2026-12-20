@@ -139,7 +139,7 @@ export async function dossier(c: Active, id: string): Promise<PacketInfo> {
     if (entry.links.every((k) => yes.has(k))) fields[name] = entry
     else deniedFields.push(name)
   }
-  const show = !hidden && !deniedFields.length
+  const show = !hidden && !deniedFields.some((name) => p.entries[name].approved)
   const visible = { ...p, entries: fields }
   const remaining = outstanding(t, visible)
   const access = !hidden || Boolean(p.receipt)
@@ -157,6 +157,7 @@ export async function dossier(c: Active, id: string): Promise<PacketInfo> {
     blank: p.blank && can(p.blank).record ? p.blank : undefined,
     available,
     hidden,
+    unavailableExtras: p.sources.flatMap((s, i) => (can(s.proof).record ? [] : [i])),
     changed,
     blocked,
     fields,
@@ -199,6 +200,19 @@ export const packetMethods = {
     }
     return { items, after: list.length === 30 ? list.at(-1)?.id : undefined }
   }),
+  packetHistory: endpoint(
+    z.strictObject({ id: key, before: z.number().int().positive().optional() }),
+    async (ctx, p) => {
+      const c = reviewer(ctx)
+      const row = await loadReview(c, p.id)
+      await requireEdition(c, row.data.edition, await present(c, sourcesOf(row.data.edition)))
+      const entries = await c.store.history('submission', p.id, p.before)
+      return entries.map((s) => ({
+        ...s,
+        by: c.cfg.members.find((m) => m.id === s.by)?.name ?? 'Former member',
+      }))
+    },
+  ),
   submission: endpoint(z.strictObject({ id: key }), async (ctx, p) => dossier(reviewer(ctx), p.id)),
   freezeEvidence: endpoint(
     z.strictObject({ ...packetInput, review: z.number().int().positive() }),
@@ -290,14 +304,23 @@ export const packetMethods = {
       )
     },
   ),
-  removeSupport: endpoint(z.strictObject({ ...packetInput, source: ref }), async (ctx, p) => {
-    const c = active(ctx, 'reviewer')
-    const { packet, info, t } = await claim(c, p)
-    writable(info)
-    const prior = info.sources.find((s) => revKey(s.proof) === revKey(p.source))
-    permit(prior)
-    unlink(info, t, new Set([revKey(prior.proof)]))
-    info.sources = info.sources.filter((s) => s !== prior)
-    return savePacket(c, packet, 'Removed supporting record', p.op)
-  }),
+  removeSupport: endpoint(
+    z.strictObject({ ...packetInput, source: z.union([ref, z.number().int().min(0).max(499)]) }),
+    async (ctx, p) => {
+      const c = active(ctx, 'reviewer')
+      const { packet, info, t } = await claim(c, p)
+      writable(info)
+      const requested = p.source
+      const prior =
+        typeof requested === 'number'
+          ? info.sources[requested]
+          : info.sources.find((s) => revKey(s.proof) === revKey(requested))
+      if (prior && typeof requested === 'number')
+        permit(!(await present(c, [prior.proof]))(prior.proof).record)
+      permit(prior)
+      unlink(info, t, new Set([revKey(prior.proof)]))
+      info.sources = info.sources.filter((s) => s !== prior)
+      return savePacket(c, packet, 'Removed supporting record', p.op)
+    },
+  ),
 }

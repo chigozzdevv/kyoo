@@ -125,6 +125,7 @@ export type PacketInfo = {
   template?: string
   blank?: Proof
   available: SourceChoice[]
+  unavailableExtras: number[]
   hidden: number
   changed: number
   blocked: string[]

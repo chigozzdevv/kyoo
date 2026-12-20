@@ -20,6 +20,7 @@ import {
 } from '../shared/review'
 import { baseRef, type Proof, type Ref, revKey, type Viewable } from '../shared/source'
 import type { Rule } from '../shared/standards'
+import { paperName } from './evidence'
 import { currentRules, derive } from './expectations'
 import type { Revision } from './journal'
 
@@ -184,6 +185,16 @@ export function visibleItem(
         'Needs checking',
         'More than one version fits this entry. Choose the authoritative one.',
       )
+    const course = item.course
+    if (course) {
+      const score = (m: PresentedCandidate) => paperName(course, m.record.title)
+      matches.sort((a, b) => score(b) - score(a))
+      if (score(matches[0]) < 0)
+        return mark(
+          'Needs checking',
+          'The filename conflicts with the timetable. Verify the course and session in the paper.',
+        )
+    }
     base.ready = revKey(matches[0].proof)
     return mark('For review')
   }

@@ -50,6 +50,21 @@ const hasCode = (text: string, c: string) => {
       .includes(code) || words(text, c)
   )
 }
+// Compare only after the source bytes have independently passed the timetable checks.
+// An unrelated date or record number is not a course identifier.
+export function paperName(o: Offering, title: string) {
+  const codes = [o.code, ...o.aliases].filter(Boolean)
+  const sessions = sessionMarks(title)
+  const prefix = lookup(o.code).match(/^\p{L}+(?=\d)/u)?.[0]
+  const named = codes.some((code) => hasCode(title, code))
+  const conflicting =
+    prefix &&
+    [...normalized(title).matchAll(/\b(\p{L}+) *(\d{3,4}[a-z]?)\b/gu)].some(
+      ([, dept, number]) => dept === prefix && !codeFits(o, dept + number),
+    )
+  if (conflicting || (sessions.length === 1 && !sameSession(title, o.session))) return -1
+  return Number(named) * 2 + Number(sameSession(title, o.session))
+}
 const result = (
   result: Assessment['result'],
   reason: string,

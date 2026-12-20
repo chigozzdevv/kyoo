@@ -180,6 +180,23 @@ describe('Review scope', () => {
   })
 })
 describe('Verified paper matching', () => {
+  it('prefers the correctly filed copy of identical papers, even on older saved reviews', () => {
+    const { r, p, rows } = schedule()
+    const right = source(1, 'CS410 2021-2022.pdf', body(rows[0]))
+    const copy = source(2, 'CS412 2021-2022.pdf', body(rows[0]))
+    for (const paper of [right, copy])
+      matchSource(r, { ...paper, title: 'paper.pdf' }, { via: 'Confluence' })
+    const access = (ref: Ref): Viewable => ({ record: ref.id === right.ref.id ? right : copy })
+    const see = () => coverage(r, access, p)[0].items[0]
+    expect(see().ready).toBe(revKey(right.proof))
+    right.title = 'CS410 2020-2021.pdf'
+    expect(see().status).toBe('Needs checking')
+    expect(see().ready).toBeUndefined()
+    right.title = 'CS 410 2021-22.pdf'
+    expect(see().ready).toBe(revKey(right.proof))
+    matchSource(r, source(3, right.title, body(rows[0]) + '\nAddendum'), { via: 'Confluence' })
+    expect(see().ready).toBeUndefined()
+  })
   it('identifies misfiled papers by a unique course and session without assuming the semester', () => {
     const { r, p, rows } = schedule()
     for (const i of [0, 1, 2]) {

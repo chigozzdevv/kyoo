@@ -5,6 +5,7 @@ import { present, rawSource, verifyCurrent } from '../integrations/sources'
 import { key } from '../shared/access'
 import { indexOnly } from '../shared/delivery'
 import { changed, ensure, permit } from '../shared/errors'
+import { blankFollow, caseMilestones, caseStatus } from '../shared/follow'
 import { explanation, type Review } from '../shared/review'
 import { type Proof, ref, refKey, revKey } from '../shared/source'
 import type { Packet, PacketCard, PacketInfo, SourceChoice } from '../shared/submission'
@@ -143,6 +144,10 @@ export async function dossier(c: Active, id: string): Promise<PacketInfo> {
   const visible = { ...p, entries: fields }
   const remaining = outstanding(t, visible)
   const access = !hidden || Boolean(p.receipt)
+  const progressAfter =
+    p.guide && p.receipt
+      ? caseStatus(current.data.follow ?? blankFollow(), p.guide.process)
+      : undefined
   return {
     id,
     review: result.status,
@@ -181,8 +186,8 @@ export async function dossier(c: Active, id: string): Promise<PacketInfo> {
     officers: c.cfg.members
       .filter((m) => m.roles.includes('officer'))
       .map(({ id, name }) => ({ id, name })),
-    stage: p.receipt ? 'Inspection' : 'Submission',
-    state: access ? progress(visible, t) : 'Access needed',
+    stage: progressAfter?.stage ?? 'Submission',
+    state: access ? (progressAfter?.state ?? progress(visible, t)) : 'Access needed',
     separate: c.cfg.separate,
     ai: c.cfg.ai,
   }
@@ -197,14 +202,20 @@ export const packetMethods = {
     for (const s of list) {
       const review = cards.find((r) => r.id === s.id)
       if (!review) continue
+      const row = rows.find((r) => r.id === s.id)
+      const status =
+        row && s.data.receipt && s.data.guide
+          ? caseStatus(row.data.follow ?? blankFollow(), s.data.guide.process)
+          : undefined
       items.push({
         review,
         version: s.version,
-        at: s.at,
+        at: row?.at ?? s.at,
         number: s.data.number,
-        state: progress(s.data, templateFor(s.data.mapping?.id)),
-        stage: s.data.receipt ? 'Inspection' : 'Submission',
-        decided: false,
+        state: status?.state ?? progress(s.data, templateFor(s.data.mapping?.id)),
+        stage: status?.stage ?? 'Submission',
+        decided: status?.decided ?? false,
+        next: row ? caseMilestones(row.data)[0]?.date : undefined,
       })
     }
     return { items, after: list.length === 30 ? list.at(-1)?.id : undefined }

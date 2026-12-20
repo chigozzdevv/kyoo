@@ -56,6 +56,15 @@ it('keeps table parts, exact quotes and line numbers, with no conditional action
   ).toThrow(/programme/)
   expect(() => verifyChanges(item, { parts: ['removed'] }, true)).toThrow(/exact passage/)
 })
+it('accepts three academic sessions without broadening the exam window', () => {
+  const publish = (duration: string) => {
+    const quote = 'Provide exam papers for the last ' + duration + '.'
+    const check = { ...rule, course: undefined, method: 'exam' as const, quote }
+    return verifyChanges({ ...item, rules: [check] }, { parts: [quote] }, true)
+  }
+  expect(publish('three academic sessions')).toHaveLength(1)
+  expect(() => publish('two academic sessions')).toThrow(/three sessions/)
+})
 it('rejects invented sources, altered quotes and untrusted fields in model proposals', () => {
   const { title, proof, definition, applies, exception, location, clause, checks } = rule
   const entry = { title, proof, definition, applies, exception, location, clause, checks, quote }

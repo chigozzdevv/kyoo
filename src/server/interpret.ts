@@ -173,7 +173,7 @@ export function verifyChanges(d: StandardChanges, file: TextFile, publish: boole
     ensure(r.method !== 'credits', 'Choose a local document check for credit rules.')
     if (r.method === 'exam')
       ensure(
-        r.internal || /\b(three|3)\s+(?:years|sessions|academic years)\b/i.test(r.quote || ''),
+        r.internal || /\b(three|3)\s+(?:academic\s+)?(?:years|sessions)\b/i.test(r.quote || ''),
         'The built-in exam method checks three sessions. Cite that requirement or use a course check with your own periods.',
       )
   }

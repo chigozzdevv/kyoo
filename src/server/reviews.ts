@@ -262,15 +262,14 @@ export const reviewMethods = {
       const row = await loadReview(c, p.id, p.version)
       const r = row.data
       const { can, checks, status, programme: q } = await detail(c, row)
-      const {
-        plan: _p,
-        work: _w,
-        checks: _c,
-        scan: _s,
-        profile: _d,
-        corrections: _x,
-        ...header
-      } = r
+      const header = {
+        edition: r.edition,
+        selected: r.selected,
+        reason: r.reason,
+        prior: r.prior,
+        filed: r.filed,
+        replacedBy: r.replacedBy,
+      }
       return {
         header,
         plan: disclosePlan(r, can),

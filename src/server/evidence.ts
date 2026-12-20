@@ -70,15 +70,32 @@ function parseLabels(t: string) {
     ),
   ]
   const multiple = new Set<string>()
+  const inlineTerms = new Set<string>()
   for (const [index, h] of hits.entries()) {
     const name = normalized(h[1])
-    const value = t
+    let value = t
       .slice((h.index ?? 0) + h[0].length, hits[index + 1]?.index)
       .split(/[\n\t|;]/, 1)[0]
       .trim()
       .slice(0, 240)
+    // Some papers put the code, semester and session on the same line.
+    // Only peel off a complete term and session. Never drop a second code.
+    if (/^(course code|course number|paper code|unit code)$/.test(name)) {
+      const compact = value.match(
+        /^(.+?)\s*[/·]\s*((?:first|second|third|1st|2nd|3rd)\s+(?:semester|term))\s*[/·]\s*((?:19|20)\d\d\s*[/–—-]\s*(?:19|20)?\d\d)$/i,
+      )
+      if (compact && sessionMarks(compact[3]).length === 1) {
+        value = compact[1].trim()
+        inlineTerms.add(termId(compact[2]))
+      }
+    }
     if (labels[name] && lookup(value) !== lookup(labels[name])) multiple.add(name)
     if (value && !labels[name]) labels[name] = value
+  }
+  if (inlineTerms.size) {
+    for (const label of [labels.semester, labels.term]) if (label) inlineTerms.add(termId(label))
+    if (inlineTerms.size > 1) multiple.add('semester')
+    if (!labels.semester && !labels.term) labels.semester = [...inlineTerms][0]
   }
   return { labels, multiple }
 }

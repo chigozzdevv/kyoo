@@ -197,6 +197,22 @@ describe('Verified paper matching', () => {
     expect(coverage(r, can, p)[0].items[0].options).toHaveLength(2)
     expect(coverage(r, can, p)[0].approved).toBeUndefined()
   })
+  it('parses compact PDF headers without discarding competing codes or term conflicts', () => {
+    const { rows, p } = schedule()
+    const o = rows[0]
+    const assess = (code: string) =>
+      evaluatePaper(
+        source(1, filename(o), body(o).replace('Course code: ' + o.code, 'Course code: ' + code)),
+        o,
+        p,
+      )
+    expect(assess(o.code + ' / First semester / ' + o.session).result).toBe('match')
+    expect(assess(o.code + ' · 1st term · ' + o.session).result).toBe('match')
+    expect(assess(o.code + ' / Second semester / ' + o.session).result).toBe('question')
+    expect(assess(o.code + ' / First semester / 2019/2020').result).toBe('question')
+    expect(assess(rows[1].code + ' / First semester / ' + o.session).result).toBe('wrong')
+    expect(assess(o.code + ' / ' + rows[1].code).result).not.toBe('match')
+  })
   it('never accepts a filename as a substitute for an uncertain or inconsistent paper', () => {
     const { rows, p } = schedule(),
       o = rows[0]

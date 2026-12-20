@@ -2,6 +2,7 @@ import { dateOptions } from '../forms/citations'
 import { today } from '../shared/access'
 import { normalized } from '../shared/directory'
 import { ensure } from '../shared/errors'
+import { isReceiptFile } from '../shared/selection'
 import { extension, type Proof, revKey } from '../shared/source'
 import type { Enclosure, Packet, Receipt } from '../shared/submission'
 
@@ -51,10 +52,7 @@ export function confirmReceipt(
   )
   ensure(input.date <= today(zone, now), 'A receipt cannot be dated in the future.')
   const ext = extension(title)
-  ensure(
-    ['eml', 'pdf', 'txt', 'jpg', 'jpeg', 'png'].includes(ext),
-    'Use an email, PDF, text confirmation or screenshot.',
-  )
+  ensure(isReceiptFile(proof.kind, title), 'Use an email, PDF, text confirmation or screenshot.')
   const bad =
     /\b(?:draft|preview|outbox|unsent|failed|failure|denied|rejected|undeliverable|cancelled|pending|unsuccessful|not (?:yet )?(?:sent|submitted|delivered|accepted|received|complete)|ready to submit|upload error|simulation|simulated)\b/i
   ensure(

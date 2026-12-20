@@ -8,7 +8,7 @@ import { useDesk } from './client'
 import { Facts } from './evidence'
 import { Group } from './packet'
 import { Card, date, Input, Note, Tick } from './parts'
-import { Inspect, Memo, Upload } from './records'
+import { Inspect, Memo, ReceiptPicker } from './records'
 
 export function useDelivery(min: string, combined = false) {
   const { auth } = useDesk()
@@ -71,10 +71,11 @@ export function useDelivery(min: string, combined = false) {
               <Inspect source={proof.ref} />
             </>
           ) : (
-            <Upload
-              label="Upload confirmation"
-              accept=".pdf,.txt,.eml,.png,.jpg,.jpeg"
-              onSelect={pick}
+            <ReceiptPicker
+              onSelect={(record) => {
+                pick(record)
+                confirm(false)
+              }}
             />
           )}
           <Memo

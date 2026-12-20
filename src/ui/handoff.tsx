@@ -20,7 +20,7 @@ import { Facts } from './evidence'
 import { editPacket, type Flow, Group, readPacket, SourceNote, Trail } from './packet'
 import { Btn, Card, Field, Footer, Input, Next, Note, Select, Tick } from './parts'
 import { unit } from './planning'
-import { download, exactBytes, Inspect, Memo, Upload } from './records'
+import { download, exactBytes, Inspect, Memo, ReceiptPicker } from './records'
 
 const emailSubject = (p: PacketInfo) =>
   p.review.code + ' accreditation · ' + p.review.name + ' · ' + p.institution
@@ -370,9 +370,7 @@ export function RecordReceipt({ p, reload }: Flow) {
                   <Inspect source={proof.ref} />
                 </>
               ) : (
-                <Upload
-                  label="Upload confirmation"
-                  accept=".pdf,.txt,.eml,.png,.jpg,.jpeg"
+                <ReceiptPicker
                   onSelect={(next) => {
                     warn('')
                     agree(false)

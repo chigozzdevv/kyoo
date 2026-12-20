@@ -1,5 +1,10 @@
 import { ensure } from './errors'
-import { extension, MAX_BYTES } from './source'
+import { extension, MAX_BYTES, type Ref } from './source'
+
+export const receiptFormats = ['pdf', 'txt', 'eml', 'png', 'jpg', 'jpeg']
+export function isReceiptFile(kind: Ref['kind'], title: string) {
+  return kind === 'file' && receiptFormats.includes(extension(title))
+}
 
 // Native choosers can hide valid files based on OS type associations.
 // Apply the same rules to a chosen or dropped batch before starting any write.

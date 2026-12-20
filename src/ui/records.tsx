@@ -14,7 +14,7 @@ import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'rea
 import { academic } from '../shared/access'
 import { ensure } from '../shared/errors'
 import { isPageCandidate, pageIdentity } from '../shared/page'
-import { checkSelection } from '../shared/selection'
+import { checkSelection, isReceiptFile, receiptFormats } from '../shared/selection'
 import {
   allowedTypes,
   baseRef,
@@ -377,8 +377,38 @@ export function Inspect({
     </div>
   )
 }
+export function ReceiptPicker({ onSelect }: { onSelect: Pick }) {
+  const [search, toggle] = useState(false)
+  if (search)
+    return (
+      <div className="ky-stack">
+        <Btn className="qa-lean" onClick={() => toggle(false)}>
+          Upload instead
+        </Btn>
+        <Lookup
+          confluenceOnly
+          upload={false}
+          selectable={(r) => isReceiptFile(r.ref.kind, r.title)}
+          onSelect={onSelect}
+        />
+      </div>
+    )
+  return (
+    <Upload
+      label="Upload confirmation"
+      accept={receiptFormats.map((suffix) => '.' + suffix).join(',')}
+      onSelect={onSelect}
+      alternative={
+        <Btn className="qa-lean" onClick={() => toggle(true)}>
+          Find existing file
+        </Btn>
+      }
+    />
+  )
+}
 export function Lookup({
   onSelect,
+  selectable,
   initial,
   write,
   onlyPage = false,
@@ -387,6 +417,7 @@ export function Lookup({
   anchor,
 }: {
   onSelect: Pick
+  selectable?: (r: RecordInfo) => boolean
   initial?: string
   write?: Writer
   onlyPage?: boolean
@@ -467,15 +498,17 @@ export function Lookup({
       info(options.length ? '' : 'No matching records.')
     })
   }
-  if (detail)
+  if (detail) {
+    const current = rows.find((r) => revKey(r.ref) === revKey(detail))
     return (
       <Inspect
         key={revKey(detail)}
         source={detail}
         close={() => view(undefined)}
-        select={onSelect}
+        select={!selectable || (current && selectable(current)) ? onSelect : undefined}
       />
     )
+  }
   return (
     <div className="ky-stack">
       <div className="ky-grid">
@@ -583,10 +616,12 @@ export function Lookup({
                     <GitFork /> Related
                   </Btn>
                 )}
-                <Btn className="qa-lean" onClick={() => onSelect(r)}>
-                  <Link /> Use{' '}
-                  {r.ref.kind === 'file' ? 'file' : r.ref.kind === 'page' ? 'page' : 'item'}
-                </Btn>
+                {(!selectable || selectable(r)) && (
+                  <Btn className="qa-lean" onClick={() => onSelect(r)}>
+                    <Link /> Use{' '}
+                    {r.ref.kind === 'file' ? 'file' : r.ref.kind === 'page' ? 'page' : 'item'}
+                  </Btn>
+                )}
               </div>
             </div>
           ))}

@@ -1,7 +1,16 @@
 import { expect, it } from 'vitest'
 import { Paper } from '../src/server/pdf'
-import { checkSelection } from '../src/shared/selection'
+import { checkSelection, isReceiptFile } from '../src/shared/selection'
 import { MAX_BYTES } from '../src/shared/source'
+
+it('allows existing receipt attachments without allowing pages, issues or unrelated file types', () => {
+  for (const suffix of ['PDF', 'txt', 'eml', 'jpg', 'jpeg', 'png']) {
+    expect(isReceiptFile('file', 'Receipt.' + suffix)).toBe(true)
+  }
+  expect(isReceiptFile('page', 'Receipt.pdf')).toBe(false)
+  expect(isReceiptFile('jira', 'Receipt.pdf')).toBe(false)
+  expect(isReceiptFile('file', 'Receipt.pdf.zip')).toBe(false)
+})
 
 it('allows a PDF with no OS type association and a corrected upload with the same name', async () => {
   for (const question of ['Question 1', 'Question 1 and Question 2']) {

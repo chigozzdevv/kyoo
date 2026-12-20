@@ -11,7 +11,6 @@ import { assigned } from './authority'
 import { type Active, active, endpoint, mutation } from './context'
 import { lastRound } from './coverage'
 import { run } from './database'
-import { openReview } from './decisions'
 import { periodId } from './expectations'
 import { digest } from './journal'
 import { commitReview, linkedProgramme, loadReview } from './reviews'
@@ -20,7 +19,7 @@ import { type Draft, privateDraft, target } from './tasks'
 import { extract } from './text'
 import { offerings } from './timetable'
 import { Transfer } from './transfer'
-import { correctable, respond, validateResponse, workFor } from './workflow'
+import { correctable, openWork, respond, validateResponse, workFor } from './workflow'
 
 const draftVersion = z.number().int().nonnegative()
 const base = { ...target, version: mutation.version, item: key }
@@ -30,7 +29,7 @@ async function loadAssigned(c: Active, p: { id: string; version: number; work: s
   const r = row.data
   const w = workFor(r, p.work)
   assigned(c, w.assigned)
-  openReview(r)
+  openWork(r, w)
   ensure(w.phase === 'open' && w.jira, 'This request is no longer open for responses.', 'changed')
   await requireJira(c, p.id, w)
   ensure(

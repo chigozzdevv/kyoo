@@ -37,7 +37,13 @@ export function ticket(
     id: w.id,
     version: row.version,
     name: r.name,
-    rule: rule?.title || 'Follow-up',
+    rule: w.extra
+      ? w.extra.purpose === 'support'
+        ? 'Submission documents'
+        : 'Inspection follow-up'
+      : rule?.title || 'Follow-up',
+    purpose: w.extra?.purpose,
+    target: w.extra?.purpose === 'finding' ? w.extra.target : undefined,
     check: w.check,
     type: r.edition.code,
     cycle: r.plan.cycle,
@@ -109,7 +115,7 @@ async function dossier(c: Active, id: string, work: string) {
   const draft = respond
     ? await c.store.get<Draft>('response-draft', privateDraft(c.actor, w))
     : undefined
-  const check = r.checks.find((ch) => ch.id === w.check)
+  const check = w.extra?.check ?? r.checks.find((ch) => ch.id === w.check)
   const rule = r.edition.rules.find((rule) => rule.id === w.check)
   const refs = staff
     ? [

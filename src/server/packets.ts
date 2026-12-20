@@ -170,6 +170,14 @@ export async function dossier(c: Active, id: string): Promise<PacketInfo> {
     message: show ? p.message : undefined,
     receipt: show ? p.receipt : undefined,
     enclosures: show ? p.enclosures : undefined,
+    contributors: c.roles.includes('lead')
+      ? c.cfg.members
+          .filter((m) => m.roles.includes('contributor'))
+          .map(({ id, name }) => ({ id, name }))
+      : [],
+    requests: current.data.work
+      .filter((w) => w.extra?.purpose === 'support')
+      .map((w) => ({ id: w.id, title: w.needs[0].title, phase: w.phase })),
     officers: c.cfg.members
       .filter((m) => m.roles.includes('officer'))
       .map(({ id, name }) => ({ id, name })),

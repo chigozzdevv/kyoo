@@ -122,6 +122,22 @@ export function freeze(
   const built = materials(r, next)
   const used = new Set(built.map((v) => refKey(v.proof)))
   next.sources = old.sources.filter((v) => !used.has(refKey(v.proof)))
+  const approved = new Set(previous.r.work.filter((w) => w.phase === 'closed').map((w) => w.id))
+  for (const request of [...r.work].reverse()) {
+    if (
+      request.extra?.purpose !== 'support' ||
+      request.phase !== 'closed' ||
+      approved.has(request.id)
+    )
+      continue
+    const round = request.rounds.findLast((s) => s.review?.decision === 'accepted')
+    if (!round?.review || used.has(refKey(round.proof))) continue
+    next.sources = next.sources.filter((s) => refKey(s.proof) !== refKey(round.proof))
+    next.sources.push({
+      proof: round.proof,
+      accepted: { actor: round.review.actor, at: round.review.at, reason: round.review.reason },
+    })
+  }
   if (mapping?.id !== old.mapping?.id || mapping?.revision !== old.mapping?.revision) return next
   next.assisted = old.assisted
   next.guide = old.guide

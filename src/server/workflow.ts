@@ -1,6 +1,7 @@
 import type { DirectoryRow } from '../shared/directory'
 import { ensure, permit } from '../shared/errors'
 import {
+  type Assessment,
   type Check,
   distinct,
   isActive,
@@ -11,7 +12,7 @@ import {
 } from '../shared/review'
 import { revKey, type SourceData } from '../shared/source'
 import type { Need, Proposal } from '../shared/work'
-import { type Authority, assigned, mayDecide } from './authority'
+import { type Authority, allow, assigned, mayDecide } from './authority'
 import { type Access, activeRequest, newRound, responded, visibleCheck } from './coverage'
 import { topicPrompt } from './criteria'
 import { guardMatch, openReview, stamp, unfinished } from './decisions'
@@ -119,16 +120,102 @@ export function proposeWork(
   r.work.unshift(w)
   return w
 }
+export function openWork(r: Review, w: Work) {
+  if (w.extra?.purpose === 'finding')
+    ensure(r.filed, 'Only a filed review can receive a follow-up response.')
+  else openReview(r)
+}
+export function workCheck(r: Review, w: Work) {
+  return w.extra ? { check: w.extra.check, rule: undefined } : checkFor(r, w.check)
+}
+export function askForRecord(
+  r: Review,
+  id: string,
+  request: { assigned: string; title: string; due: string; note: string },
+  actor: Authority,
+  op: string,
+  finding?: string,
+) {
+  allow(actor, 'lead')
+  if (finding) ensure(r.filed, 'File the review before assigning a finding.')
+  else {
+    openReview(r)
+    unfinished(r)
+  }
+  const target = finding ?? request.title.trim().toLowerCase().replace(/\s+/g, ' ')
+  const purpose = finding ? 'finding' : 'support'
+  ensure(
+    !r.work.some((w) => w.extra?.purpose === purpose && w.extra.target === target && isActive(w)),
+    'Another request covers this record. Open Requests to continue.',
+    'changed',
+  )
+  const key = shortId([id, purpose, target, actor.actor, op])
+  const item = shortId([key, 'evidence'])
+  const need: Need = {
+    id: item,
+    kind: finding ? 'finding' : 'additional',
+    title: request.title,
+    period: '',
+    reason: finding
+      ? 'Provide the requested corrective evidence.'
+      : 'Provide the current supporting document for review.',
+  }
+  const extra: Work['extra'] = {
+    purpose,
+    target,
+    check: { id: key, items: [{ ...need, options: [] }] },
+  }
+  const w: Work = {
+    id: key,
+    check: key,
+    items: [item],
+    created: Date.now(),
+    by: actor.actor,
+    assigned: request.assigned,
+    due: request.due,
+    note: request.note,
+    phase: 'creating',
+    needs: [need],
+    rounds: [],
+    extra,
+  }
+  r.work.unshift(w)
+  return w
+}
+export function acceptRecord(
+  w: Work,
+  d: { id: string; matches: string[]; reason: string },
+  user: Authority,
+  separate: boolean,
+  author?: string,
+) {
+  const round = newRound(w, d.id)
+  ensure(
+    w.extra &&
+      w.phase === 'open' &&
+      w.items.includes(d.id) &&
+      round &&
+      d.matches.length === 1 &&
+      d.matches[0] === revKey(round.proof),
+    'Check the current submitted revision before approving.',
+    'changed',
+  )
+  mayDecide(user, separate, round.actor)
+  mayDecide(user, separate, author)
+  ensure(d.reason.trim().length >= 8, 'Explain what the source establishes and give its location.')
+  round.review = { ...stamp(user.actor, d.reason), decision: 'accepted' }
+  return round.proof
+}
 export function correctable(r: Review, w: Work, id: string, user: Authority) {
   assigned(user, w.assigned)
-  openReview(r)
+  openWork(r, w)
   ensure(
     w.phase === 'open' && w.jira,
     'This request is no longer open for responses. Refresh it.',
     'changed',
   )
   permit(w.items.includes(id))
-  const { rule, check } = checkFor(r, w.check)
+  const { rule, check } = workCheck(r, w)
   const item = itemFor(check, id)
   ensure(!responded(w, id), 'This item is already approved.', 'changed')
   ensure(
@@ -146,7 +233,22 @@ export function validateResponse(
   s: Pick<SourceData, 'document'> & { proof: { sha: string } },
 ) {
   const { item, rule, check } = correctable(r, w, id, user)
-  const assessment = assess(rule, item, s, r.profile)
+  const assessment: Assessment = rule
+    ? assess(rule, item, s, r.profile)
+    : s.document.issue || !s.document.parts.some((x) => x.trim())
+      ? {
+          result: 'unreadable',
+          reason: s.document.issue || 'Supply a readable copy of the requested record.',
+          points: [],
+          location: 'Source document',
+        }
+      : {
+          result: 'question',
+          reason:
+            'Check the requested details against the original record. Record the relevant page or section.',
+          points: [],
+          location: 'Full record',
+        }
   ensure(assessment.result !== 'wrong' && assessment.result !== 'unreadable', assessment.reason)
   guardMatch(r, check, item, s.proof)
   ensure(
@@ -193,13 +295,13 @@ export function sendBack(
   separate: boolean,
   reason: string,
 ) {
-  openReview(r)
+  openWork(r, w)
   ensure(
     w.phase === 'open' && w.items.includes(id),
     'Check the current request before returning evidence.',
     'changed',
   )
-  const { check } = checkFor(r, w.check)
+  const { check } = workCheck(r, w)
   const item = itemFor(check, id)
   const round = newRound(w, id)
   ensure(round, 'This response already has a decision.', 'changed')

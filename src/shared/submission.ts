@@ -147,6 +147,8 @@ export type PacketInfo = {
   message?: string
   receipt?: Receipt
   enclosures?: Enclosure[]
+  contributors: { id: string; name: string }[]
+  requests: { id: string; title: string; phase: string }[]
   officers: { id: string; name: string }[]
   stage: Stage
   state: string

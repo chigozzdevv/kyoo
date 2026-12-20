@@ -83,6 +83,7 @@ export type Round = {
 }
 export type JobLink = { id: string; key: string; project: string }
 export type Work = {
+  extra?: { purpose: 'support' | 'finding'; target: string; check: Check }
   id: string
   check: string
   created: number

@@ -8,22 +8,33 @@ import {
   observe,
   requireJira,
 } from '../integrations/jira'
-import { verifyCurrent } from '../integrations/sources'
-import { key, today } from '../shared/access'
+import { rawSource, verifyCurrent } from '../integrations/sources'
+import { account, key, line, today } from '../shared/access'
 import { changed, ensure, permit } from '../shared/errors'
 import { decision, explanation, type Review, type Work } from '../shared/review'
 import { revKey } from '../shared/source'
-import { job } from '../shared/work'
+import { job, note } from '../shared/work'
 import { mayDecide } from './authority'
 import { type Active, active, endpoint } from './context'
 import { newRound } from './coverage'
 import { acceptEvidence, stamp } from './decisions'
-import { checkFor, itemFor, periodId, structure } from './expectations'
+import { itemFor, periodId, structure } from './expectations'
 import type { Revision } from './journal'
+import { claim, packetInput, writable } from './packets'
 import { commitReview, detail, linkedProgramme, loadReview, modify, reviewInput } from './reviews'
 import { reserveCalendars } from './sharedCalendar'
 import { issueMessage } from './tasks'
-import { checkClosure, proposeWork, sendBack, withdrawWork, workFor } from './workflow'
+import {
+  acceptRecord,
+  askForRecord,
+  checkClosure,
+  openWork,
+  proposeWork,
+  sendBack,
+  withdrawWork,
+  workCheck,
+  workFor,
+} from './workflow'
 
 const workInput = { ...reviewInput, work: key }
 async function finishSync(c: Active, row: Revision<Review>, w: Work) {
@@ -58,7 +69,7 @@ async function finishSync(c: Active, row: Revision<Review>, w: Work) {
   const saved = await commitReview(c, row, action, randomUUID())
   return { ...saved, work: w.id, issue: status.conflict }
 }
-async function syncAfterSave(
+export async function syncAfterSave(
   c: Active,
   row: Revision<Review>,
   w: Work,
@@ -78,6 +89,29 @@ async function syncAfterSave(
   return { ...saved, work: w.id, issue: undefined }
 }
 export const requestMethods = {
+  requestSupport: endpoint(
+    z.strictObject({
+      ...packetInput,
+      review: z.number().int().positive(),
+      title: line,
+      assigned: account,
+      due: z.iso.date(),
+      note,
+    }),
+    async (ctx, p) => {
+      const c = active(ctx, 'lead')
+      const { row, info } = await claim(c, p)
+      writable(info)
+      ensure(row.version === p.review, changed, 'changed')
+      ensure(p.due >= today(c.cfg.zone), 'Select today or a future date.')
+      ensure(p.note.length >= 4, 'Explain what the contributor should supply.')
+      await creatable(c, p.assigned)
+      const w = askForRecord(row.data, row.id, p, c, p.op)
+      w.project = c.cfg.project
+      w.issueType = c.cfg.issueType
+      return syncAfterSave(c, row, w, 'Requested a supporting record', p.op)
+    },
+  ),
   sendRequest: endpoint(z.strictObject({ ...reviewInput, request: job }), async (ctx, p) => {
     const c = active(ctx, 'lead')
     const row = await modify(c, p)
@@ -132,8 +166,9 @@ export const requestMethods = {
     z.strictObject({ ...workInput, reason: explanation }),
     async (ctx, p) => {
       const c = active(ctx, 'lead')
-      const row = await modify(c, p)
+      const row = await modify(c, p, true)
       const w = workFor(row.data, p.work)
+      openWork(row.data, w)
       if (w.jira) {
         const now = await observe(c, p.id, w)
         ensure(
@@ -155,9 +190,10 @@ export const requestMethods = {
     }),
     async (ctx, p) => {
       const c = active(ctx, 'reviewer'),
-        row = await modify(c, p)
+        row = await modify(c, p, true)
       const r = row.data,
         w = workFor(r, p.work)
+      openWork(r, w)
       ensure(w.phase === 'open', 'This request is no longer open.', 'changed')
       await requireJira(c, row.id, w)
       const choice = p.decision
@@ -165,10 +201,16 @@ export const requestMethods = {
       if (choice.action === 'return') sendBack(r, w, choice.id, c, c.cfg.separate, choice.reason)
       else {
         const d = choice.choice
-        const { check } = checkFor(r, w.check)
+        const { check } = workCheck(r, w)
         const item = itemFor(check, d.id)
         const { can, programme } = await detail(c, row)
-        if (item.kind === 'baseline') {
+        if (w.extra) {
+          const round = newRound(w, d.id)
+          ensure(round, 'This evidence has already been reviewed.', 'changed')
+          const source = await rawSource(c, round.proof)
+          const proof = acceptRecord(w, d, c, c.cfg.separate, source.author)
+          await verifyCurrent(c, [proof])
+        } else if (item.kind === 'baseline') {
           baseline = true
           const round = newRound(w, item.id)
           ensure(

@@ -27,6 +27,8 @@ export type Stage =
   | 'Withdrawn'
   | 'Check Jira'
 export type Ticket = {
+  purpose?: 'support' | 'finding'
+  target?: string
   review: string
   version: number
   id: string

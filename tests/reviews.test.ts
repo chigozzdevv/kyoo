@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
+import { freeze } from '../src/server/binder'
 import { card, coverage, visibleCheck, visibleItem } from '../src/server/coverage'
 import { acceptEvidence, approveCheck } from '../src/server/decisions'
 import { evaluatePaper, matchSource, sessionMarks } from '../src/server/evidence'
 import { knownSessions, reviewKey, structure, validateScope } from '../src/server/expectations'
 import {
+  acceptRecord,
+  askForRecord,
   checkClosure,
   proposeWork,
   respond,
@@ -387,4 +390,70 @@ it('requires a decision for every selected private calendar and denies stale bat
   expect(() => approve(complete, stale)).toThrow()
   expect(approve(complete)).toHaveLength(3)
   expect(batchRows({ ...current, rule: { ...rule, method: 'document' } })).toHaveLength(0)
+})
+
+describe('supporting documents and corrective work', () => {
+  const lead = { actor: 'owner', roles: ['lead' as const] }
+  const contributor = { actor: 'team', roles: ['contributor' as const] }
+  const request = {
+    assigned: contributor.actor,
+    title: 'Instructions',
+    due: '2027-09-12',
+    note: 'Provide the confirmed instructions.',
+  }
+  const job = { id: '111', key: 'PROJECT-10', project: 'PROJECT' }
+  it('keeps supporting work independent of the checklist and attaches the exact accepted revision once', () => {
+    const { r } = schedule()
+    r.edition = { ...r.edition, rules: r.edition.rules.filter((f) => f.id === 'exam') }
+    const before = structuredClone(r)
+    const row = { id: 'review', version: 2, at: 100, action: 'approved', by: lead.actor, data: r }
+    const prior = freeze(row, 'University')
+    const w = askForRecord(r, row.id, request, lead, 'create')
+    expect(() =>
+      askForRecord(r, row.id, { ...request, title: ' instructions ' }, lead, 'duplicate'),
+    ).toThrow(/Another request/)
+    expect(() => askForRecord(r, row.id, request, reviewer, 'forbidden')).toThrow()
+    w.jira = job
+    w.phase = 'open'
+    const item = w.items[0]
+    const a = source(17, 'Instructions', 'First version')
+    const b = source(17, 'Instructions', 'Second version', 2)
+    expect(() => respond(r, w, item, lead, a, '')).toThrow()
+    respond(r, w, item, contributor, a, '')
+    sendBack(r, w, item, reviewer, true, 'Add deadline')
+    respond(r, w, item, contributor, b, '')
+    const pick = { id: item, matches: [revKey(b.proof)], reason: 'Dated instructions on page 1' }
+    expect(() => acceptRecord(w, { ...pick, matches: [revKey(a.proof)] }, reviewer, true)).toThrow(
+      /current/,
+    )
+    expect(() => acceptRecord(w, pick, reviewer, true, reviewer.actor)).toThrow(/different/)
+    expect(() =>
+      acceptRecord(w, pick, { actor: contributor.actor, roles: reviewer.roles }, true),
+    ).toThrow(/different/)
+    expect(acceptRecord(w, pick, reviewer, true)).toEqual(b.proof)
+    expect(checkClosure(w)).toBe(true)
+    expect(
+      freeze({ ...row, version: 5 }, 'University', { r: before, p: prior }).sources,
+    ).toHaveLength(0)
+    w.phase = 'closed'
+    const next = freeze({ ...row, version: 6 }, 'University', { r: before, p: prior })
+    expect(next.sources.map((s) => s.proof)).toEqual([b.proof])
+    expect(freeze({ ...row, version: 7 }, 'University', { r, p: next }).sources).toEqual(
+      next.sources,
+    )
+    expect(r.checks).toEqual(before.checks)
+  })
+  it('allows only corrective work on a filed version and preserves approved evidence', () => {
+    const { r } = schedule()
+    expect(() => askForRecord(r, 'review', request, lead, 'assign', 'finding')).toThrow()
+    r.filed = { id: 'review', at: 100 }
+    const before = structuredClone(r.checks)
+    expect(() => askForRecord(r, 'review', request, lead, 'ordinary')).toThrow(/filed/)
+    const w = askForRecord(r, 'review', request, lead, 'assign', 'finding')
+    w.phase = 'open'
+    w.jira = job
+    const s = source(77, 'Register', 'Signed practical sessions')
+    respond(r, w, w.items[0], contributor, s, 'Page 1')
+    expect(r.checks).toEqual(before)
+  })
 })

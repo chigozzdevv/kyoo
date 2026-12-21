@@ -4,7 +4,11 @@ Use a dedicated site, non-personal records and a private Jira project. This guid
 
 ## Access before evidence
 
-Start with one administrator who can configure both products. Use a second Atlassian account to test the unassigned and assigned views. A role alone cannot grant product access. Retest from the second browser after each permission change.
+Start with one administrator who can configure both products. Use two distinct contributor accounts to test both sides of the access boundary. A Kyoo role alone cannot grant product access. Retest with the affected account after each permission change.
+
+1. As each contributor, open the assigned Jira issue and the Confluence space configured under **Space for restricted department replies**. Check the email in the Confluence account menu, especially after switching accounts in Atlassian Home.
+2. Upload a non-personal PDF through the assigned request. Wait for the saved file version, send it and verify it appears in the reviewer's queue.
+3. Open the accepted file in Confluence as its contributor. As the other contributor, try both the Kyoo link and the direct attachment link. Check that neither reveals the file. Repeat with accounts reversed.
 
 | Who | What to check |
 | --- | --- |
@@ -27,7 +31,7 @@ Start with one administrator who can configure both products. Use a second Atlas
 | 5. Inspection and follow-up | Reschedule a visit, share one exhibit, revoke it, close a visit without findings and complete another with two findings. | The spare account lost access to the exhibit and its panel role was removed. A returned response was corrected, confirmed and linked to the decision. The resulting obligations and next review were tracked separately. |
 | 6. Recovery | Interrupt an institution-wide search, revisit a changed record, submit competing edits and inspect background checks. | A live search resumed with 71 distinct sources and no qualifying matches. A superseded calendar was viewable but could not be approved. Event, scheduled and manual checks ran. SQL tests covered competing reviewers, retries and isolation across installations. |
 
-The two live accounts exercised separate roles. Concurrent independent reviewer writes were checked in the SQL regression suite and stale drafts in the browser. A connected Assets workspace and an actual accreditor portal are outside this site's exercise.
+The initial two live accounts exercised separate roles. A third account joined the full NUC exercise below. Concurrent independent reviewer writes were checked in the SQL regression suite and stale drafts in the browser. A connected Assets workspace and an actual accreditor portal are outside this site's exercise.
 
 ## Full NUC checklist exercise
 
@@ -75,7 +79,21 @@ The same version-four package continued through the private development installa
 | Inspect the filed evidence | The internal review opened the graduate survey and the four certified departmental records. The checklist required completion of the agenda as well as all five evidence requests. The visit was closed with two requests for clarification. |
 | Enforce independent assignments | The private Jira project rejected assignment to a site user without project access. Adding the user as a project member enabled a separate corrective request. The first contributor opened their assigned request but could not see the second contributor’s instructions or upload control through a direct Kyoo link. |
 
-The two new corrective replies and final outcome remain open. This exercise used a local archive without contacting an accreditor.
+### Closing the two findings with three accounts
+
+The departmental administrator, head of department and Academic Planning officer used separate Atlassian accounts on the same development installation. The head of department participated directly in follow-up. The original four certified returns had been supplied earlier by the departmental administrator.
+
+| Check | Observed result |
+| --- | --- |
+| Recover a blocked upload | The head of department could open the Jira assignment but Confluence showed a locked response space. Granting Collaborator in that space allowed the same eight-page PDF to save as version one. The account retained its contributor role in Kyoo. |
+| Check graduate coverage | The administrator uploaded a one-page reconciliation. The saved file survived leaving and reopening the request. The officer checked 34 graduates, 28 replies and 23 employer reports. Eleven graduates remained unrated. Six workbook comments were part of the 23 reports. |
+| Check certification | The officer opened the eight-page PDF and checked seven certified pages. Six staff references matched 40 academic and 22 support hours. The four levels each contained 12 distinct student entries. |
+| Check closure and access | Both issues showed Done in Jira with different assignees. Each contributor saw Approved and could reopen their own accepted PDF. The other contributor's direct request and Confluence attachment links denied access in both directions. Both accounts were denied the outcome, including the letter, receipts and officer controls. |
+| Prevent a stale approval | Approving one response invalidated a second open approval screen for the same submission. The officer reopened the affected finding, rechecked the current evidence and approved the response. |
+| Verify both deliveries | Each downloaded ZIP held the exact approved response and the corresponding original PDF. The local archive compared the text and file bytes and read back each deposit before issuing separate receipts. The officer attached each receipt to its own finding. The second confirmation unlocked Outcome. |
+| Reopen the decision | The officer uploaded the internal decision PDF. Two browser sessions showed the initial filing reference, two responses and the same review coordinator. The 21 June 2027 reminder in Overview opened the correct review. The future check remains scheduled. |
+
+The exercise ended in the private archive. No material went to an accreditor and the recorded outcome confers no accreditation.
 
 ## Earlier exam-only PDF exercise
 
@@ -110,6 +128,8 @@ Use the source link in **Standards** to obtain the applicable original. Kyoo che
 | Symptom | Recovery |
 | --- | --- |
 | Source unavailable or permission changed | Check the original as the same user. Restore the approved connection or supply an accessible copy. An incomplete scan leaves outstanding checks open. |
+| Jira opens but Confluence denies the upload | Check access to the configured department response space as the assignee. If locked, an authorised space administrator can check **Space settings → Users** against a working contributor. Keep existing page restrictions. Reopen the request and check for a saved version before retrying. |
+| A response approval says the record changed | Reopen the finding from Follow-up. Compare the current file revision and any saved response before approving. Another finding on the same submission may have changed. |
 | A search stopped midway | Reopen the same review, check progress and resume from its saved position. Recheck failed sources before deciding coverage. |
 | A response or upload timed out | Refresh the request and inspect its saved Jira link or Confluence revision before retrying. Reconcile an uncertain external delivery with the officer and record the existing receipt. |
 | An answer changed while it was open | Compare the new version and its citations. Reapply only the outstanding edit and request a fresh approval. |

@@ -49,6 +49,8 @@ Connect Jira to the same Confluence installation. For an existing installation t
 
 Open **Kyoo → University settings** as an administrator. Confirm the university name, time zone, academic sessions, allowed spaces, restricted evidence home, department response space, Jira project, work type and closing transition. Assign the minimum roles required and test access with an ordinary contributor. Check the connections before saving. A fresh installation has no academic records.
 
+Before assigning a request, check that its owner can open the Jira project and the configured department response space in Confluence. A contributor needs to create a page, restrict it and attach a file in that space. The development site uses **Collaborator** in the response space for each contributor. Keep Academic Planning records separate. Test the [upload and access checks](docs/verification.md#access-before-evidence) with each account.
+
 ## What is supported
 
 - The version-specific form mappings are the NUC undergraduate Self-Study Form for August 2025 and the ABET undergraduate CAC and EAC questionnaires for 2027–28. Verify the original template, applicability and handoff instructions for the intended cycle. Other standards can support readiness checks or an approved evidence index. A missing official mapping blocks official form output.

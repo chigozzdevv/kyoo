@@ -1,8 +1,34 @@
 import { expect, it } from 'vitest'
+import { fingerprint } from '../src/server/pdf'
 import { preparation } from '../src/server/preparation'
+import { expire, Transfer, temporary } from '../src/server/transfer'
 import type { Proof } from '../src/shared/source'
+import { CHUNK } from '../src/shared/source'
 import type { Prepared } from '../src/shared/submission'
-import { database } from './db'
+import { database, sqliteQuery } from './db'
+
+it('keeps multi-part output private, verifies its digest and expires abandoned transfers', async () => {
+  const store = database()()
+  const query = sqliteQuery(temporary)
+  const tx = new Transfer(query, store)
+  const stage = preparation(store, packet, 8)
+  const bytes = Buffer.alloc(5 * CHUNK + 37, 21)
+  const output = { bytes, hash: fingerprint(bytes), pages: 107, locations: { officer: [59] } }
+  await stage.stage(tx, output)
+  expect(await stage.available()).toBe(true)
+  const saved = await stage.read(tx)
+  expect(saved.out.bytes.equals(bytes)).toBe(true)
+  expect(saved.id).toMatch(/^render:/)
+  expect(await stage.rendered()).toBeUndefined()
+  expect(await preparation(store, { ...packet, version: 259 }, 8).available()).toBe(false)
+  await stage.stage(tx, output)
+  expect((await stage.read(tx)).id).toBe(saved.id)
+  const mismatch = preparation(store, packet, 10)
+  await mismatch.stage(tx, { ...output, hash: 'not the digest' })
+  await expect(mismatch.read(tx)).rejects.toThrow(/changed/)
+  await expire(query, store.tenant, Date.now() + 3601000)
+  await expect(stage.read(tx)).rejects.toThrow(/expired/)
+})
 
 const packet = { id: 'programme', version: 258 }
 const proof: Proof = {

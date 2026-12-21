@@ -216,6 +216,8 @@ export function FilingSummary({ p, reload }: Flow) {
               try {
                 setStep('Preparing PDF…')
                 await call('renderDocument', readPacket(p))
+                setStep('Saving in Confluence…')
+                await call('storeDocument', readPacket(p))
                 setStep('Verifying the saved copy and sources…')
                 await call('prepareDocument', editPacket(p))
               } finally {

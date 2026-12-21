@@ -2,7 +2,14 @@ import { z } from 'zod'
 import { outstanding } from '../forms/templates'
 import { mapLimit } from '../integrations/http'
 import { checkHome } from '../integrations/setup'
-import { present, rawSource, readSource, verifyCurrent, writeFile } from '../integrations/sources'
+import {
+  present,
+  rawSource,
+  readSource,
+  requireFresh,
+  verifyCurrent,
+  writeFile,
+} from '../integrations/sources'
 import { academic, key } from '../shared/access'
 import { checkGuide, cleanDelivery, requiredFiles } from '../shared/delivery'
 import { changed, ensure, permit } from '../shared/errors'
@@ -12,6 +19,7 @@ import { type Enclosure, handoff, receiptInput } from '../shared/submission'
 import { answerSource, verifiedPassages } from './answers'
 import { type Active, active, endpoint } from './context'
 import { acceptedProofs } from './coverage'
+import { run } from './database'
 import { stamp } from './decisions'
 import { compareSigned, outward, staticPdf } from './fileChecks'
 import { confirmReceipt, deliveryFiles, officer } from './filing'
@@ -28,6 +36,7 @@ import {
 import { preparation } from './preparation'
 import { evidenceIndex, filename, makeOutput, persistOutput } from './prepare'
 import { detail, modify, reviewer } from './reviews'
+import { Transfer } from './transfer'
 
 const read = { id: key, version: z.number().int().positive() }
 type Loaded = Awaited<ReturnType<typeof claim>>
@@ -153,15 +162,31 @@ export const releaseMethods = {
     const v = await claim(c, p)
     writable(v.info)
     const stage = checkpoint(c, v.packet)
-    if (v.info.prepared || (await stage.rendered())) return { saved: true }
+    if (v.info.prepared || (await stage.rendered()) || (await stage.available()))
+      return { saved: true }
     // Neither output nor its location is returned to the browser. Check all
     // inputs before writing and again in the invocation that advances the packet.
     const [out] = await Promise.all([
       makeOutput(c, v.packet, v.row, v.t),
       stable(c, v.row, v.info, false),
     ])
+    await ensureUnchanged(c, v.packet)
+    await stage.stage(new Transfer(run, c.store), out)
+    return { saved: true }
+  }),
+  storeDocument: endpoint(z.strictObject(read), async (ctx, p) => {
+    const c = active(ctx, 'reviewer', 'lead')
+    const v = await claim(c, p)
+    writable(v.info)
+    const stage = checkpoint(c, v.packet)
+    if (v.info.prepared || (await stage.rendered())) return { saved: true }
+    const transfer = new Transfer(run, c.store)
+    const proofs = v.docs.map((d) => d.proof)
+    const [{ id, out }, visible] = await Promise.all([stage.read(transfer), present(c, proofs)])
+    requireFresh(visible, proofs)
     const document = await persistOutput(c, v.packet, v.row, out, v.t)
     await stage.remember(document)
+    await transfer.finish(id)
     return { saved: true }
   }),
   prepareDocument: endpoint(z.strictObject(packetInput), async (ctx, p) => {

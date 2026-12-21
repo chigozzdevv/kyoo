@@ -69,7 +69,7 @@ export const receiptInput = z.strictObject({
   reference: line,
   alreadySent: z.boolean(),
   confirmed: z.literal(true),
-  observed: z.string().trim().min(4).max(1500),
+  observed: z.union([z.literal(''), z.string().trim().min(4).max(1500)]),
 })
 export type Receipt = z.infer<typeof receiptInput> & {
   proof: Proof

@@ -289,10 +289,11 @@ function DownloadResponse({ p, d, item }: FindingPage) {
 function Respond(props: FindingPage) {
   const { p, item, d } = props
   const report = d.state.reports.find((r) => r.id === item.report)
-  const delivery = useDelivery(
-    report?.received ?? '',
-    d.state.findings.some((s) => !!s.response),
-  )
+  const delivery = useDelivery({
+    min: report?.received,
+    approvedAt: item.approval?.at,
+    prior: d.state.findings.flatMap((s) => (s.response ? [s.response] : [])),
+  })
   const { save, pending, feedback } = useChange(props, delivery.dirty)
   const back = follow(p, item.id)
   return (

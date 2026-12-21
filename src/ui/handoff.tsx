@@ -1,9 +1,8 @@
 import { Download, FileText, Landmark, Paperclip, Pencil, ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { today } from '../shared/access'
 import { ensure } from '../shared/errors'
 import { draftEmail, type FileBytes, safeName } from '../shared/mail'
-import { baseRef, type RecordInfo, revKey } from '../shared/source'
+import { revKey } from '../shared/source'
 import { type Enclosure, type PacketInfo, signPath, submissionPath } from '../shared/submission'
 import { Direction, FileRows, officerName } from './approval'
 import {
@@ -16,11 +15,12 @@ import {
   useLoad,
   useProtect,
 } from './client'
+import { useDelivery } from './delivery'
 import { Facts } from './evidence'
 import { editPacket, type Flow, Group, readPacket, SourceNote, Trail } from './packet'
-import { Btn, Card, Field, Footer, Input, Next, Note, Select, Tick } from './parts'
+import { Btn, Field, Footer, Next, Note, Select } from './parts'
 import { unit } from './planning'
-import { download, exactBytes, Inspect, Memo, ReceiptPicker } from './records'
+import { download, exactBytes, Inspect } from './records'
 
 const emailSubject = (p: PacketInfo) =>
   p.review.code + ' accreditation · ' + p.review.name + ' · ' + p.institution
@@ -285,11 +285,6 @@ export function HandoffView({ p, reload }: Flow) {
                 <FileRows files={state.data} />
               </Group>
               <Direction p={p} />
-              <Note>
-                {portal
-                  ? 'Sign in with the university’s account. Check every upload and save the confirmation after submission.'
-                  : 'Deliver the approved copy through the confirmed channel. Keep the dated receipt and reference.'}
-              </Note>
               <Export p={p} reload={reload} files={state.data} />
               {portal && (
                 <Btn onClick={() => void external(g.destination)}>Open submission portal</Btn>
@@ -297,29 +292,19 @@ export function HandoffView({ p, reload }: Flow) {
             </>
           )}
           <Footer>
-            <span className="qa-micro">Delivery happens outside Kyoo.</span>
+            <span className="qa-micro">After delivery</span>
             <Next to={back + '/receipt'}>Record confirmation</Next>
           </Footer>
-          <div className="fx-alt">
-            <Btn className="qa-lean" to={back + '/receipt/existing'}>
-              Already submitted? Record details
-            </Btn>
-          </div>
         </>
       )}
     </>
   )
 }
 export function RecordReceipt({ p, reload }: Flow) {
-  const { path, auth, notify, go } = useDesk()
-  const [alreadySent, existing] = useState(path[3] === 'existing')
-  const [date, setDate] = useState('')
-  const [reference, setRef] = useState('')
-  const [observed, write] = useState('')
-  const [proof, set] = useState<RecordInfo>()
-  const [confirmed, agree] = useState(false)
-  const release = useProtect(!!(date || reference || observed || proof || confirmed))
-  const { pending, error, run, warn } = useAction()
+  const { auth, notify, go } = useDesk()
+  const delivery = useDelivery({ submission: true, email: p.guide?.channel === 'Email' })
+  const release = useProtect(delivery.dirty)
+  const { pending, error, run } = useAction()
   const can = eligible(p, auth.actor.id) && auth.roles.includes('officer')
   return (
     <>
@@ -337,62 +322,7 @@ export function RecordReceipt({ p, reload }: Flow) {
       ) : (
         <>
           <Direction p={p} />
-          <Group title="Confirmation">
-            <div className="ky-stack" onChange={() => warn('')}>
-              <Tick checked={alreadySent} set={existing}>
-                I already filed these exact documents outside Kyoo.
-              </Tick>
-              <div className="qa-even">
-                <Input
-                  label="Date submitted"
-                  type="date"
-                  max={today(auth.site?.zone ?? 'UTC')}
-                  value={date}
-                  set={setDate}
-                />
-                <Input
-                  label={p.guide?.channel === 'Email' ? 'Message ID' : 'Reference'}
-                  value={reference}
-                  set={setRef}
-                />
-              </div>
-              {proof ? (
-                <>
-                  <Card
-                    title={proof.title}
-                    sub="Proof of delivery"
-                    onClick={() => {
-                      set(undefined)
-                      agree(false)
-                    }}
-                    right="Replace"
-                  />
-                  <Inspect source={proof.ref} />
-                </>
-              ) : (
-                <ReceiptPicker
-                  onSelect={(next) => {
-                    warn('')
-                    agree(false)
-                    set(next)
-                  }}
-                />
-              )}
-              <Memo
-                label="What confirms successful delivery?"
-                value={observed}
-                set={write}
-                limit={1500}
-              />
-              <Note>
-                Supply the receipt with the exact date and reference. For a screenshot, transcribe
-                the confirmation in your note. A draft or failed upload cannot close the review.
-              </Note>
-              <Tick checked={confirmed} set={agree}>
-                I verified successful delivery of these exact files and the reference on the proof.
-              </Tick>
-            </div>
-          </Group>
+          {delivery.fields}
           <Feedback error={error} pending={pending} />
           <Footer>
             <Btn to={signPath(p.id)} className="qa-subtle">
@@ -402,15 +332,8 @@ export function RecordReceipt({ p, reload }: Flow) {
               disabled={pending}
               onClick={() =>
                 void run(async () => {
-                  ensure(
-                    proof && reference.trim() && date && confirmed && observed.trim().length >= 4,
-                    'Complete all details, attach the actual proof and confirm the delivery.',
-                  )
-                  await call('recordReceipt', {
-                    ...editPacket(p),
-                    proof: baseRef(proof.ref),
-                    receipt: { date, reference, alreadySent, observed, confirmed: true },
-                  })
+                  const { proof, receipt } = delivery.value()
+                  await call('recordReceipt', { ...editPacket(p), proof, receipt })
                   release()
                   go(submissionPath(p.id) + '/submission', true)
                   reload()

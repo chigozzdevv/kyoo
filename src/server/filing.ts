@@ -37,6 +37,22 @@ export function deliveryFiles(p: Packet, actor: string): Enclosure[] {
   )
 }
 
+// Suggestions only. Re-read and verify the exact revision when the officer submits.
+export function receiptFields(text: string, email = false) {
+  const dates = dateOptions(text)
+  const pattern = email
+    ? /^message-id:\s*<?([^\s<>]{3,200})>?[ \t]*$/gim
+    : /\b(?:reference(?:\s+(?:no\.?|number|id))?|receipt\s+(?:no\.?|number|id)|confirmation\s+(?:number|id))\s*[:#]?\s*([a-z0-9][a-z0-9._/-]{2,199})(?=\s|$|[,;])/gi
+  const refs = new Set<string>()
+  for (const match of text.matchAll(pattern)) {
+    const ref = match[1].replace(/[.]+$/, '')
+    if (email || (/\d/.test(ref) && !dateOptions(ref).length)) refs.add(ref)
+  }
+  return {
+    date: dates.length === 1 ? dates[0] : undefined,
+    reference: refs.size === 1 ? [...refs][0] : undefined,
+  }
+}
 export function confirmReceipt(
   input: Pick<Receipt, 'date' | 'reference' | 'observed'>,
   proof: Proof,

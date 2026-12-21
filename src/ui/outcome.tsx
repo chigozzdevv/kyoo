@@ -265,7 +265,7 @@ function Satisfy(props: Decided & { index: number }) {
 function FileReport(props: Decided) {
   const { letter, p } = props
   const [source, pick] = useState<RecordInfo>()
-  const delivery = useDelivery(letter.date)
+  const delivery = useDelivery({ min: letter.date })
   const { feedback, save, pending } = useChange(props, !!source || delivery.dirty)
   return (
     <>

@@ -2,103 +2,168 @@ import { useState } from 'react'
 import { today } from '../shared/access'
 import { ensure } from '../shared/errors'
 import type { Delivery, FollowAction } from '../shared/follow'
-import { baseRef, type RecordInfo } from '../shared/source'
+import { baseRef, type RecordInfo, revKey } from '../shared/source'
 import { Evidence } from './case'
-import { useDesk } from './client'
+import { call, useDesk, useLoad } from './client'
 import { Facts } from './evidence'
 import { Group } from './packet'
-import { Card, date, Input, Note, Tick } from './parts'
+import { Btn, date, Input, Tick } from './parts'
 import { Inspect, Memo, ReceiptPicker } from './records'
 
-export function useDelivery(min: string, combined = false) {
+type DeliveryOptions = {
+  min?: string
+  approvedAt?: number
+  prior?: Delivery[]
+  submission?: boolean
+  email?: boolean
+}
+
+export function useDelivery({ min, approvedAt, prior, submission, email }: DeliveryOptions = {}) {
   const { auth } = useDesk()
-  const [sent, set] = useState('')
-  const [ref, edit] = useState('')
+  const zone = auth.site?.zone ?? 'UTC'
+  const max = today(zone)
+  const [dateEdit, set] = useState<string>()
+  const [refEdit, edit] = useState<string>()
   const [proof, pick] = useState<RecordInfo>()
   const [observed, note] = useState('')
   const [verified, confirm] = useState(false)
   const [existing, already] = useState(false)
   const [grouped, share] = useState(false)
+  const image = proof && /\.(?:png|jpe?g)$/i.test(proof.title)
+  const hints = useLoad(
+    () =>
+      proof && !image
+        ? call('receiptHints', { ref: baseRef(proof.ref), email: !!email })
+        : Promise.resolve(undefined),
+    proof ? revKey(proof.ref) + '/' + !!email : '',
+  )
+  const reading = !!proof && !image && !hints.data && !hints.error
+  const suggested = hints.data?.date
+  const sent =
+    dateEdit ?? (suggested && suggested <= max && (!min || suggested >= min) ? suggested : '')
+  const ref = refEdit ?? hints.data?.reference ?? ''
+  const early = !!approvedAt && !!sent && sent < today(zone, approvedAt)
+  const combined = prior?.some((r) => r.date === sent && r.reference === ref.trim())
+  function changed() {
+    confirm(false)
+    already(false)
+    share(false)
+  }
+  function select(record?: RecordInfo) {
+    pick(record)
+    changed()
+    set(undefined)
+    edit(undefined)
+    note('')
+  }
   function value(): Extract<FollowAction, { action: 'respond' }>['delivery'] {
+    ensure(proof, 'Attach the delivery receipt.')
+    ensure(sent && ref.trim(), 'Check the receipt date and reference.')
     ensure(
-      sent && ref.trim() && proof && observed.trim().length >= 4 && verified,
-      'Record the date, reference and proof and verify successful delivery.',
+      !image || observed.trim().length >= 10,
+      'Transcribe the delivery status, date and reference.',
     )
+    ensure(!early || existing, 'Confirm the earlier delivery.')
+    ensure(!reading && verified, 'Verify the files and receipt before recording delivery.')
     return {
-      receipt: { date: sent, reference: ref, observed, alreadySent: existing, confirmed: true },
+      receipt: {
+        date: sent,
+        reference: ref.trim(),
+        observed: image ? observed : '',
+        alreadySent: submission || (early && existing),
+        confirmed: true,
+      },
       proof: baseRef(proof.ref),
-      grouped,
+      grouped: !!combined && grouped,
     }
   }
   return {
     value,
-    dirty: !!(sent || ref || proof || observed || verified || existing || grouped),
+    dirty: !!proof,
     fields: (
-      <Group title="Confirmation">
+      <Group
+        title="Delivery receipt"
+        action={
+          proof && (
+            <Btn className="qa-lean" onClick={() => select()}>
+              Replace
+            </Btn>
+          )
+        }
+      >
         <div className="ky-stack">
-          <div className="qa-casefields qa-even">
-            <Input
-              label="Date sent"
-              type="date"
-              max={today(auth.site?.zone ?? 'UTC')}
-              min={min}
-              value={sent}
-              set={(s) => {
-                set(s)
-                confirm(false)
-              }}
-            />
-            <Input
-              label="Reference"
-              value={ref}
-              set={(s) => {
-                edit(s)
-                confirm(false)
-              }}
-            />
-          </div>
-          {proof ? (
-            <>
-              <Card
-                title={proof.title}
-                sub="Proof of delivery"
-                right="Replace"
-                onClick={() => {
-                  pick(undefined)
-                  confirm(false)
-                }}
-              />
-              <Inspect source={proof.ref} />
-            </>
+          {!proof ? (
+            <ReceiptPicker onSelect={select} />
           ) : (
-            <ReceiptPicker
-              onSelect={(record) => {
-                pick(record)
-                confirm(false)
-              }}
-            />
+            <>
+              <Inspect key={revKey(proof.ref)} source={proof.ref} compact />
+              {reading ? (
+                <span className="qa-micro" role="status">
+                  Reading receipt…
+                </span>
+              ) : (
+                <>
+                  <div className="qa-casefields qa-even">
+                    <Input
+                      label={submission ? 'Date submitted' : 'Date sent'}
+                      type="date"
+                      max={max}
+                      min={min}
+                      value={sent}
+                      set={(s) => {
+                        changed()
+                        set(s)
+                      }}
+                    />
+                    <Input
+                      label={email ? 'Message ID' : 'Reference'}
+                      value={ref}
+                      set={(s) => {
+                        changed()
+                        edit(s)
+                      }}
+                    />
+                  </div>
+                  {image && (
+                    <Memo
+                      label="Delivery status, date and reference in the screenshot"
+                      value={observed}
+                      set={(s) => {
+                        confirm(false)
+                        note(s)
+                      }}
+                      limit={1500}
+                    />
+                  )}
+                  {early && (
+                    <Tick
+                      checked={existing}
+                      set={(v) => {
+                        already(v)
+                        confirm(false)
+                      }}
+                    >
+                      These files were delivered before approval.
+                    </Tick>
+                  )}
+                  {combined && (
+                    <Tick
+                      checked={grouped}
+                      set={(v) => {
+                        share(v)
+                        confirm(false)
+                      }}
+                    >
+                      This receipt covers both responses.
+                    </Tick>
+                  )}
+                  <Tick checked={verified} set={confirm}>
+                    I verified delivery of these files against the receipt.
+                  </Tick>
+                </>
+              )}
+            </>
           )}
-          <Memo
-            label="What confirms successful delivery?"
-            value={observed}
-            set={note}
-            limit={1500}
-          />
-          <Note>
-            Use the confirmed reference and date. For a screenshot, transcribe the confirmation in
-            your note.
-          </Note>
-          <Tick checked={existing} set={already}>
-            This was already delivered outside Kyoo.
-          </Tick>
-          {combined && (
-            <Tick checked={grouped} set={share}>
-              The same receipt confirms delivery of several responses, including this one.
-            </Tick>
-          )}
-          <Tick checked={verified} set={confirm}>
-            I verified successful delivery of the exact files and the reference on the proof.
-          </Tick>
         </div>
       </Group>
     ),

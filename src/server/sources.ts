@@ -18,6 +18,7 @@ import { ensure } from '../shared/errors'
 import { CHUNK, MAX_BYTES, ref, sameRevision, type TextFile } from '../shared/source'
 import { type Active, active, type Context, empty, endpoint } from './context'
 import { ready, run } from './database'
+import { receiptFields } from './filing'
 import { Transfer } from './transfer'
 
 const after = z.string().max(4096).optional()
@@ -78,6 +79,16 @@ export const sourceMethods = {
   storage: endpoint(empty, async (ctx) => {
     const c = active(ctx, 'lead', 'reviewer', 'officer')
     return pageRecord(await checkHome(c.cfg, c.actor))
+  }),
+  receiptHints: endpoint(z.strictObject({ ref, email: z.boolean() }), async (ctx, p) => {
+    const c = active(ctx, 'officer')
+    const home = await checkHome(c.cfg, c.actor)
+    ensure(
+      p.ref.kind === 'file' && p.ref.page === home.id,
+      'Choose a receipt on the restricted storage page.',
+    )
+    const doc = await readSource(c, p.ref)
+    return receiptFields(doc.document.parts.join('\n'), p.email)
   }),
   sourceReadable: endpoint(z.strictObject({ ref }), async (ctx, p) => {
     const doc = await readSource(active(ctx, 'lead', 'reviewer', 'officer'), p.ref)

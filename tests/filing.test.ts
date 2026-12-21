@@ -2,13 +2,26 @@ import { describe, expect, it } from 'vitest'
 import { cac } from '../src/forms/abet'
 import { ssf } from '../src/forms/nuc'
 import { compareSigned, outward } from '../src/server/fileChecks'
-import { confirmReceipt, deliveryFiles } from '../src/server/filing'
+import { confirmReceipt, deliveryFiles, receiptFields } from '../src/server/filing'
 import { checkGuide, criterionLabel, filingLabel, requiredFiles } from '../src/shared/delivery'
 import type { Review } from '../src/shared/review'
 import { type Proof, revKey } from '../src/shared/source'
 import type { Handoff, Packet } from '../src/shared/submission'
 import { abetEditions } from '../src/standards/abet'
 
+it('suggests only unambiguous receipt details and keeps message IDs separate', () => {
+  const line = 'Received 2025-01-17 Reference TEST-151.'
+  expect(receiptFields(line + ' ' + line)).toEqual({ reference: 'TEST-151', date: '2025-01-17' })
+  expect(receiptFields(line + ' 2025-01-18 Reference TEST-156')).toEqual({
+    reference: undefined,
+    date: undefined,
+  })
+  expect(receiptFields('Reference number: 2025-01-17').reference).toBeUndefined()
+  expect(receiptFields('03/04/2026').date).toBeUndefined()
+  expect(receiptFields('Message-ID: <ref@archive.invalid>\r\n', true).reference).toBe(
+    'ref@archive.invalid',
+  )
+})
 it('keeps version labels distinct without repeating an edition or clause', () => {
   expect(filingLabel('Board', '2026', '2026 · Semester review')).toBe(
     'Board · 2026 · Semester review',
@@ -144,6 +157,29 @@ describe('external handoff boundaries', () => {
     const check = (body: string, title = 'Confirmation.txt', proof = file(2)) =>
       confirmReceipt(receipt, proof, title, body, [file(1)], 'UTC', Date.UTC(2025, 1, 1))
     check(text)
+    const withoutNote = { ...receipt, observed: '' }
+    expect(() =>
+      confirmReceipt(
+        withoutNote,
+        file(2),
+        'Receipt.pdf',
+        text,
+        [file(1)],
+        'UTC',
+        Date.UTC(2025, 1, 1),
+      ),
+    ).not.toThrow()
+    expect(() =>
+      confirmReceipt(
+        withoutNote,
+        file(2),
+        'Receipt.png',
+        text,
+        [file(1)],
+        'UTC',
+        Date.UTC(2025, 1, 1),
+      ),
+    ).toThrow(/readable/)
     for (const bad of [
       'Draft email',
       'Preview',

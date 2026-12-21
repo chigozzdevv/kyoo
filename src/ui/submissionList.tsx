@@ -34,17 +34,18 @@ export function SubmissionList() {
             {group.map((d) => {
               const r = d.review
               const direct = /^\d+ to review$/.test(d.state)
-              const chip = direct ? (r.code === 'NUC' ? 'Review form' : 'Review report') : d.state
-              const extra = filingLabel(
-                description(r),
-                d.next
-                  ? 'Next review ' + date(d.next)
-                  : direct
-                    ? d.state
-                    : r.cycle.includes(r.edition)
-                      ? ''
-                      : r.edition,
-              )
+              const deadline = d.next && [d.nextLabel, date(d.next)].filter(Boolean).join(' ')
+              let chip = d.state
+              let detail = r.cycle.includes(r.edition) ? '' : r.edition
+              if (direct) {
+                chip = r.code === 'NUC' ? 'Review form' : 'Review report'
+                detail = d.state
+              }
+              if (deadline) {
+                if (d.decided) chip = deadline
+                detail = d.decided ? '' : deadline
+              }
+              const extra = filingLabel(description(r), detail)
               return (
                 <Btn key={r.id} className="qa-workrow qa-filerow" to={followPath(r.id, d.stage)}>
                   <Icon />

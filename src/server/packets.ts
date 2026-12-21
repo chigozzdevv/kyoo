@@ -5,7 +5,7 @@ import { present, rawSource, verifyCurrent } from '../integrations/sources'
 import { key } from '../shared/access'
 import { indexOnly } from '../shared/delivery'
 import { changed, ensure, permit } from '../shared/errors'
-import { blankFollow, caseMilestones, caseStatus } from '../shared/follow'
+import { blankFollow, caseStatus, nextDeadline } from '../shared/follow'
 import { explanation, type Review } from '../shared/review'
 import { type Proof, ref, refKey, revKey } from '../shared/source'
 import type { Packet, PacketCard, PacketInfo, SourceChoice } from '../shared/submission'
@@ -208,6 +208,7 @@ export const packetMethods = {
         row && s.data.receipt && s.data.guide
           ? caseStatus(row.data.follow ?? blankFollow(), s.data.guide.process)
           : undefined
+      const deadline = row && nextDeadline(row.data)
       items.push({
         review,
         version: s.version,
@@ -216,7 +217,8 @@ export const packetMethods = {
         state: status?.state ?? progress(s.data, templateFor(s.data.mapping?.id)),
         stage: status?.stage ?? 'Submission',
         decided: status?.decided ?? false,
-        next: row ? caseMilestones(row.data)[0]?.date : undefined,
+        next: deadline?.date,
+        nextLabel: deadline?.label,
       })
     }
     return { items, after: list.length === 30 ? list.at(-1)?.id : undefined }

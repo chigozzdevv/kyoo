@@ -119,6 +119,7 @@ export type PacketCard = {
   stage: Stage
   decided: boolean
   next?: string
+  nextLabel?: string
 }
 export type PacketInfo = {
   id: string

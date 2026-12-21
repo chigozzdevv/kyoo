@@ -19,6 +19,7 @@ import {
   caseMilestones,
   caseStatus,
   followAction,
+  nextDeadline,
   type Reference,
   scheduleOf,
 } from '../src/shared/follow'
@@ -274,6 +275,26 @@ describe('independent inspection records', () => {
       'outcome/monitor',
     ])
     expect(() => saveOutcome(c, decision, notice)).toThrow()
+  })
+  it('names the earliest outstanding obligation in the submission list', () => {
+    const c = context()
+    const next = () => nextDeadline({ follow: c.f } as Review)
+    expect(next()).toBeUndefined()
+    schedule(c, 'first', plan, notice, files)
+    expect(next()?.label).toBe(plan.plan.mode)
+    runVisit(c, start, files)
+    expect(next()?.label).toBe('Complete inspection')
+    runVisit(c, attend, files)
+    runVisit(c, shown, files)
+    runVisit(c, finish, files)
+    saveOutcome(c, structuredClone(decision), notice)
+    expect(next()).toEqual({ label: 'Decision condition', date: '2027-02-03' })
+    const decisionState = c.f.outcome
+    if (!decisionState) throw new Error('Decision was not saved')
+    decisionState.conditions = []
+    expect(next()).toEqual({ label: 'Required report', date: '2027-02-07' })
+    decisionState.report = undefined
+    expect(next()).toEqual({ label: 'Next review', date: '2027-03-05' })
   })
   it('respects a documented decision-only process', () => {
     const c = context()

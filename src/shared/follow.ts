@@ -410,6 +410,14 @@ export function caseMilestones(r: Review) {
   }
   return events.sort((a, b) => a.date.localeCompare(b.date))
 }
+export function nextDeadline(r: Review) {
+  const event = caseMilestones(r)[0]
+  if (!event) return undefined
+  return {
+    date: event.date,
+    label: event.id === 'internal' ? 'Next review' : event.label,
+  }
+}
 export function exhibitList(set: Exhibit[]) {
   return [...new Map(set.map((x) => [revKey(x.proof), x])).values()]
 }

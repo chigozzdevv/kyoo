@@ -191,7 +191,7 @@ export function ComparePdf({
   name: string
   other?: Proof
 }) {
-  const [page, show] = useState(1)
+  const [page, show] = useState(other && pages >= certification.page ? certification.page : 1)
   return (
     <div className="ky-stack">
       <div className="ky-space">

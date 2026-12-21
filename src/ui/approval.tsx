@@ -8,7 +8,7 @@ import { call, Feedback, Loading, useAction, useDesk, useLoad, useProtect } from
 import { Facts } from './evidence'
 import { editPacket, type Flow, Group, readPacket, SourceNote, Trail } from './packet'
 import { Btn, Card, date, Footer, Next, Note, Tick } from './parts'
-import { ComparePdf } from './pdf'
+import { ComparePdf, Download } from './pdf'
 import { unit } from './planning'
 import { Inspect, Memo, Upload } from './records'
 
@@ -83,6 +83,7 @@ export function CheckFiles({ p, reload }: Flow) {
   const [checked, tick] = useState(false)
   const [reason, explain] = useState('')
   const [signed, accept] = useState<Proof>()
+  const [uploading, setUploading] = useState(false)
   const [comparing, setComparing] = useState(false)
   const [printed, print] = useState(false)
   const release = useProtect(!!(signed || checked || reason || printed))
@@ -138,23 +139,38 @@ export function CheckFiles({ p, reload }: Flow) {
   return (
     <>
       <Trail p={p} title={title} />
-      <Group title={'For ' + p.review.code}>
+      <Group
+        title={sign ? 'Approved document' : 'Review PDF'}
+        action={
+          external && !signed && officer && !locked ? (
+            <Download proof={out.proof} name={out.name} label="Download to sign" />
+          ) : undefined
+        }
+      >
         <Card
           title={out.name}
           sub={unit(out.pages, 'page') + ' · ' + (sign ? 'Approved copy' : 'For approval')}
           to={here + '/pdf'}
         />
-        {external && !p.sign && officer && (
+        {external && !locked && officer && (
           <>
-            <Note>
-              Ask the officer to sign the line between Rank and Date on PDF page{' '}
-              {certification.page}. Use a visible, printable signature annotation. Save the original
-              PDF without flattening or scanning it. Verify the signer and compare every page before
-              confirming.
-            </Note>
+            {!signed && (
+              <Note>
+                Sign between Rank and Date on PDF page {certification.page}. Save the original PDF
+                with a printable signature annotation. Keep it unflattened.
+              </Note>
+            )}
             <Upload
               label={signed ? 'Replace signed copy' : 'Upload signed copy'}
               accept=".pdf"
+              onBusy={(busy) => {
+                setUploading(busy)
+                if (busy) {
+                  accept(undefined)
+                  tick(false)
+                  explain('')
+                }
+              }}
               write={async (input) => {
                 const saved = await call('upload', input)
                 accept(saved.proof)
@@ -167,7 +183,13 @@ export function CheckFiles({ p, reload }: Flow) {
           </>
         )}
         {signed && (
-          <ComparePdf proof={out.proof} name={out.name} pages={out.pages} other={signed} />
+          <ComparePdf
+            key={revKey(signed)}
+            proof={out.proof}
+            name={out.name}
+            pages={out.pages}
+            other={signed}
+          />
         )}
       </Group>
       <Direction p={p} />
@@ -226,7 +248,7 @@ export function CheckFiles({ p, reload }: Flow) {
             ? 'Ask ' + officerName(p) + ' to complete sign-off.'
             : 'An academic reviewer must approve the files.'}
         </Note>
-      ) : (
+      ) : external && !signed ? null : (
         <>
           <Memo
             label={sign ? 'Verification note' : 'Basis for approval'}
@@ -261,10 +283,10 @@ export function CheckFiles({ p, reload }: Flow) {
         <Btn to={here + '/submission'} className="qa-subtle">
           {locked || !permitted ? 'Done' : 'Cancel'}
         </Btn>
-        {!locked && permitted && (
+        {!locked && permitted && (!external || signed) && (
           <Next
             icon={Check}
-            disabled={pending || !source.data}
+            disabled={pending || uploading || !source.data || (!sign && !complete)}
             onClick={() =>
               void run(async () => {
                 ensure(sign || complete, 'Check every file before approval.')

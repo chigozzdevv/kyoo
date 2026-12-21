@@ -10,6 +10,7 @@ import {
   pageRecord,
   parseSource,
   rawSource,
+  readSource,
   writeFile,
 } from '../integrations/sources'
 import { academic, numeric } from '../shared/access'
@@ -77,6 +78,10 @@ export const sourceMethods = {
   storage: endpoint(empty, async (ctx) => {
     const c = active(ctx, 'lead', 'reviewer', 'officer')
     return pageRecord(await checkHome(c.cfg, c.actor))
+  }),
+  sourceReadable: endpoint(z.strictObject({ ref }), async (ctx, p) => {
+    const doc = await readSource(active(ctx, 'lead', 'reviewer', 'officer'), p.ref)
+    return doc.document.parts.some((part) => !!part.trim())
   }),
   inspect: endpoint(
     z.strictObject({

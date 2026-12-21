@@ -95,14 +95,14 @@ export function Filed({ p }: { p: PacketInfo }) {
             </Facts>
             {show && <Inspect source={r.proof} history close={() => view(false)} />}
           </Group>
-          <Group title="Submitted documents">
+          <details className="ky-detail">
+            <summary>Submitted documents ({r.files.length})</summary>
             <FileRows files={r.files} />
-          </Group>
+          </details>
           {p.template && (
             <Card
               to={base + '/form'}
-              title="Review answers and sources"
-              sub="Filed version"
+              title="View filed answers"
               icon={<BoxIcon icon={FileText} />}
             />
           )}
@@ -120,7 +120,7 @@ export function Filed({ p }: { p: PacketInfo }) {
       <Footer>
         <span className="qa-micro">Filed copy · Locked</span>
         {r && guide ? (
-          <Next to={followPath(p.id, p.stage)}>Go to {p.stage.toLowerCase()}</Next>
+          <Next to={followPath(p.id, p.stage)}>View {p.stage.toLowerCase()}</Next>
         ) : (
           <Btn to="submissions">Done</Btn>
         )}

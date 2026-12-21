@@ -259,7 +259,9 @@ function InboxPage({ tasks }: { tasks: ReturnType<typeof useTasks> }) {
   ]
   return (
     <main className="qa-overview qa-arrive">
-      <HomeTitle context={unit(tasks.count, 'open request')}>Requests</HomeTitle>
+      <HomeTitle context={tasks.count ? unit(tasks.count, 'open request') : undefined}>
+        Requests
+      </HomeTitle>
       {tasks.warning}
       {categories.map(([name, match]) => {
         const rows = list.filter(match)
@@ -901,8 +903,7 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
   const latest = i.rounds.at(-1)
   const previous = i.rounds.at(-2)?.review
   const current = i.candidate
-  const [view, show] = useState<Ref>()
-  const [mode, setMode] = useState<'review' | 'return' | 'accept'>('review')
+  const [mode, setMode] = useState<'review' | 'return'>('review')
   const [reason, note] = useState('')
   const [request, edit] = useState('')
   const [chosen, select] = useState<string[]>([])
@@ -919,6 +920,9 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
   const manual =
     current?.result === 'question' || checks.length > 0 || i.need.kind === 'baseline' || !!t.purpose
   const submission = current?.proof ?? latest?.proof
+  const [view, show] = useState<Ref | undefined>(() =>
+    decide && !separate ? current?.proof : undefined,
+  )
   const other = !!view && (!submission || revKey(view) !== revKey(submission))
   const blocked =
     !current ||
@@ -937,7 +941,6 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
   }, [view])
   const change = (m: typeof mode) => {
     warn('')
-    if (m !== 'review') show(undefined)
     setMode(m)
   }
   const save = (action: 'return' | 'accept') =>
@@ -1015,7 +1018,7 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
               <Chevron />
             </Btn>
           )}
-          {current && (i.original || i.need.kind === 'exam') && !view && (
+          {current && (i.original || i.need.kind === 'exam') && !other && (
             <Grid
               columns={['Check', i.need.kind === 'exam' ? 'Expected' : 'Original', 'Submitted']}
               rows={compare(i)}
@@ -1058,7 +1061,7 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
           Verify in programme timetable
         </Btn>
       )}
-      {canDecide && mode !== 'review' && (
+      {canDecide && !other && (mode === 'return' || (manual && !blocked)) && (
         <div className="ky-stack" ref={panel}>
           {mode === 'return' ? (
             <Memo label="What should the contributor change?" value={request} set={edit} />
@@ -1079,11 +1082,7 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
               <Btn disabled={pending || other} onClick={() => change('return')}>
                 Return for changes
               </Btn>
-              <Next
-                icon={Check}
-                disabled={pending || blocked}
-                onClick={() => (manual ? change('accept') : save('accept'))}
-              >
+              <Next icon={Check} disabled={pending || blocked} onClick={() => save('accept')}>
                 Accept file
               </Next>
             </>
@@ -1092,15 +1091,9 @@ function EntryPage({ data: d, reload, entry: i }: Props & { entry: Entry }) {
               <Btn className="qa-subtle" disabled={pending} onClick={() => change('review')}>
                 Cancel
               </Btn>
-              {mode === 'return' ? (
-                <Next icon={Undo2} disabled={pending || other} onClick={() => save('return')}>
-                  Send feedback
-                </Next>
-              ) : (
-                <Next icon={Check} disabled={pending || blocked} onClick={() => save('accept')}>
-                  Confirm acceptance
-                </Next>
-              )}
+              <Next icon={Undo2} disabled={pending || other} onClick={() => save('return')}>
+                Send feedback
+              </Next>
             </>
           )}
         </div>
@@ -1183,7 +1176,7 @@ function ViewRequest({ id, work }: { id: string; work: string }) {
   if (!state.data)
     return (
       <>
-        <Loading state={state} label="Checking request and Jira access…" />
+        <Loading state={state} label="Opening request…" />
         {state.error && (
           <ReviewPage>
             <Back to="requests">All requests</Back>

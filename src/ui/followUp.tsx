@@ -21,7 +21,7 @@ import {
 } from '../shared/follow'
 import { safeName } from '../shared/mail'
 import { requestPath } from '../shared/review'
-import { revKey } from '../shared/source'
+import { fileLabel, revKey } from '../shared/source'
 import {
   type Case,
   Evidence,
@@ -301,12 +301,11 @@ function Respond(props: FindingPage) {
       <article className="qa-report">
         <h3>{item.concern}</h3>
         <p className="ky-wrap">{item.approval?.body}</p>
-        <span className="qa-micro">Attachment · {props.work?.record?.title}</span>
+        {props.work?.record && (
+          <span className="qa-micro">{fileLabel(props.work.record.title)}</span>
+        )}
       </article>
-      <Note>
-        Use the body’s confirmed channel outside Kyoo. Record the actual proof after successful
-        delivery.
-      </Note>
+
       {delivery.fields}
       {feedback}
       <Footer>

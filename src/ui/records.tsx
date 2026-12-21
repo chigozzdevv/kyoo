@@ -685,7 +685,12 @@ export function Selected({
         {label}
       </Section>
       {value ? (
-        <Card title={value.title} sub={labelAt(value.ref)} onClick={() => toggle(!open)} />
+        <Card
+          title={fileLabel(value.title)}
+          sub={labelAt(value.ref)}
+          aria-expanded={open}
+          onClick={() => toggle(!open)}
+        />
       ) : null}
       {open &&
         (value ? (

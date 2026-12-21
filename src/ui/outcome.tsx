@@ -1,4 +1,4 @@
-import { Check, MailCheck, MailOpen, Plus } from 'lucide-react'
+import { Check, MailCheck, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { today } from '../shared/access'
 import { ensure } from '../shared/errors'
@@ -65,12 +65,11 @@ function useMonitoring({ d, p }: Case, prior?: Monitoring) {
           placeholder="Choose a coordinator"
         />
         <Input
-          label="Reminder days before each deadline · optional"
+          label="Days before each deadline (optional)"
           value={offsets}
           set={write}
-          placeholder="For example, 30, 14, 7"
+          placeholder="Separate days with commas"
         />
-        <span className="qa-micro">Review dates and agreed reminders appear in Overview.</span>
       </>
     ),
   }
@@ -93,13 +92,6 @@ function EnterDecision(props: Case) {
   return (
     <>
       <CaseHeader p={p} at="Outcome" />
-      <Group title="Record the official decision">
-        <SourceNote
-          title={p.review.code + ' decision letter'}
-          icon={MailOpen}
-          sub="Record the decision in the letter and schedule the university’s next check."
-        />
-      </Group>
       <div
         className="ky-stack"
         onChange={(event) => {
@@ -109,7 +101,7 @@ function EnterDecision(props: Case) {
           reset()
         }}
       >
-        {source.fields('Letter or authoritative reference')}
+        {source.fields('Decision letter or source')}
         <Memo label="Decision" value={decision} set={word} />
         <div className="qa-casefields qa-even">
           <Input
@@ -171,7 +163,7 @@ function EnterDecision(props: Case) {
         {monitor.fields}
         <div data-decision-confirmation="">
           <Tick checked={ok} set={tick}>
-            I verified the exact decision, conditions and required reports against the letter.
+            I verified the decision, conditions and reporting requirements.
           </Tick>
         </div>
       </div>
@@ -212,7 +204,7 @@ function EnterDecision(props: Case) {
                 }
               },
               result(p),
-              'Official decision recorded. The next review is in Overview.',
+              'Decision recorded.',
             )
           }
         >
@@ -436,12 +428,8 @@ export function OutcomeScreen(props: Case) {
     <>
       <CaseHeader p={p} at="Outcome" />
       <Group title="Decision recorded">
-        <SourceNote
-          title={letter.decision}
-          sub={p.review.code + ' · ' + date(letter.date)}
-          icon={MailCheck}
-        />
-        <ReferenceRow title="Official decision letter" reference={letter.source} />
+        <SourceNote title={letter.decision} sub={date(letter.date)} icon={MailCheck} />
+        <ReferenceRow title="View decision source" reference={letter.source} />
       </Group>
       <Facts>
         {[
@@ -562,9 +550,6 @@ export function OutcomeScreen(props: Case) {
         )}
       </div>
       <Footer>
-        <Btn className="qa-lean" to={filed(p)}>
-          View submission
-        </Btn>
         <Next to="overview">Back to overview</Next>
       </Footer>
     </>

@@ -2,7 +2,7 @@ import { Check, LockKeyhole, PenLine, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { certification } from '../forms/nuc'
 import { ensure } from '../shared/errors'
-import { baseRef, type Proof, revKey } from '../shared/source'
+import { baseRef, fileLabel, type Proof, revKey } from '../shared/source'
 import { type Enclosure, type PacketInfo, signPath, submissionPath } from '../shared/submission'
 import { call, Feedback, Loading, useAction, useDesk, useLoad, useProtect } from './client'
 import { Facts } from './evidence'
@@ -23,11 +23,17 @@ export function FileRows({ files }: { files: Enclosure[] }) {
         return (
           <div key={key}>
             <Card
-              title={f.name}
-              sub={f.purpose + ' · Confluence v' + f.proof.version}
+              title={fileLabel(f.name)}
+              sub={f.purpose.length > 96 ? undefined : f.purpose}
+              aria-expanded={open === key}
               onClick={() => set(key === open ? '' : key)}
             />
-            {open === key && <Inspect source={f.proof} history close={() => set('')} />}
+            {open === key && (
+              <>
+                {f.purpose.length > 96 && <p className="qa-hint">{f.purpose}</p>}
+                <Inspect source={f.proof} history close={() => set('')} />
+              </>
+            )}
           </div>
         )
       })}

@@ -3,7 +3,7 @@ import { requireJira } from '../integrations/jira'
 import { newPrivatePage } from '../integrations/setup'
 import { readSource, verifyCurrent, writeFile } from '../integrations/sources'
 import { key } from '../shared/access'
-import { ensure, permit } from '../shared/errors'
+import { ensure, Problem, permit } from '../shared/errors'
 import { distinct, type Work } from '../shared/review'
 import { type Proof, ref, revKey } from '../shared/source'
 import { note } from '../shared/work'
@@ -99,7 +99,19 @@ export const replies = {
       'reply:' + w.id + ':' + digest([c.actor, readers.sort()]),
       [],
       readers,
-    )
+    ).catch((error: unknown) => {
+      if (
+        error instanceof Problem &&
+        error.code === 'access' &&
+        error.message.startsWith('Confluence access')
+      ) {
+        throw new Problem(
+          'Ask your space admin for permission to create and restrict pages in the department response space.',
+          'access',
+        )
+      }
+      throw error
+    })
     const last = lastRound(w, p.item)
     const prior =
       last?.actor === c.actor &&

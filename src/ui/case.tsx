@@ -8,9 +8,9 @@ import {
   followPath,
   type Reference,
 } from '../shared/follow'
-import { baseRef, labelAt, type Proof, type RecordInfo, revKey } from '../shared/source'
+import { baseRef, fileLabel, labelAt, type Proof, type RecordInfo, revKey } from '../shared/source'
 import { type PacketInfo, submissionPath } from '../shared/submission'
-import { call, Feedback, type Output, useAction, useDesk, useProtect } from './client'
+import { call, Feedback, type Output, useAction, useDesk, useLoad, useProtect } from './client'
 import type { Flow } from './packet'
 import { Btn, Card, Input, Tick } from './parts'
 import { Inspect, Memo, Selected, uuid } from './records'
@@ -81,8 +81,9 @@ export function Evidence({
   return (
     <>
       <Card
-        title={title}
-        sub={[sub, labelAt(source)].filter(Boolean).join(' · ')}
+        title={fileLabel(title)}
+        sub={sub}
+        aria-expanded={visible}
         onClick={() => show(!visible)}
       />
       {visible && <Inspect source={source} history initialPart={part} close={() => show(false)} />}
@@ -94,7 +95,11 @@ export function ReferenceRow({ reference: r, title }: { reference: Reference; ti
     <Evidence
       source={r.proof}
       title={title}
-      sub={r.location + ' · Part ' + r.part + (r.transcribed ? ' · Transcribed' : '')}
+      sub={
+        r.location +
+        (r.part > 1 ? ' · Part ' + r.part : '') +
+        (r.transcribed ? ' · Transcribed' : '')
+      }
       part={r.part}
     />
   )
@@ -106,7 +111,17 @@ export function useCitation() {
   const [excerpt, quote] = useState('')
   const [transcribed, copy] = useState(false)
   const [checked, agree] = useState(false)
+  const pdf = record?.ref.kind === 'file' && /\.pdf$/i.test(record.title)
+  const reading = useLoad(
+    () =>
+      record && pdf ? call('sourceReadable', { ref: baseRef(record.ref) }) : Promise.resolve(true),
+    record ? revKey(record.ref) : '',
+  )
+  const scan =
+    record?.ref.kind === 'file' &&
+    (/\.(?:png|jpe?g)$/i.test(record.title) || (pdf && reading.data === false))
   function value(): AuthorityInput {
+    ensure(!scan || transcribed, 'Check the transcription against the original scan.')
     ensure(record, 'Choose the source record or upload a restricted copy.')
     ensure(
       location.trim() && excerpt.trim().length >= 4,
@@ -139,6 +154,9 @@ export function useCitation() {
             choose(item)
             agree(false)
             copy(false)
+            number('1')
+            where('')
+            quote('')
           }}
         />
         {record && (
@@ -172,7 +190,12 @@ export function useCitation() {
                 agree(false)
               }}
             />
-            {/\.(?:pdf|png|jpe?g)$/i.test(record.title) && (
+            {pdf && reading.error && (
+              <Feedback error={reading.error}>
+                <Btn onClick={reading.retry}>Retry text check</Btn>
+              </Feedback>
+            )}
+            {scan && (
               <Tick
                 checked={transcribed}
                 set={(v) => {
@@ -180,12 +203,11 @@ export function useCitation() {
                   agree(false)
                 }}
               >
-                This is an image without searchable text. I verified the transcription against the
-                original.
+                I transcribed a scanned original.
               </Tick>
             )}
             <Tick checked={checked} set={agree}>
-              I verified the passage, dates and instructions against this source.
+              I verified the citation and dates.
             </Tick>
           </>
         )}

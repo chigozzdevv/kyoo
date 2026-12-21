@@ -1,6 +1,6 @@
 # Kyoo
 
-[Install Kyoo](https://kyoo-accreditation.web.app/install) · [Privacy policy](https://kyoo-accreditation.web.app/privacy/) · [Support](mailto:kyoo@muwa.io)
+[Website](https://kyoo.web.app/) · [Install Kyoo](https://kyoo.web.app/install) · [Privacy policy](https://kyoo.web.app/privacy/) · [Support](mailto:kyoo@muwa.io)
 
 Kyoo helps Academic Planning teams run accreditation reviews in Confluence and Jira. It follows each requirement from the edition that introduced it to the evidence a reviewer accepted, the copy an officer filed and the next review date.
 
@@ -8,7 +8,7 @@ Suppose a department supplies thirty exam papers. The approved timetable calls f
 
 ## Install on an Atlassian site
 
-Ask a site administrator to open [Install Kyoo](https://kyoo-accreditation.web.app/install), select **Get app** and choose the Confluence site. Connect Jira on the same site for evidence requests and follow-up work. Open **Kyoo → University settings** in Confluence to configure the institution, spaces, project and participants. Each installation starts with its own records.
+Ask a site administrator to open [Install Kyoo](https://kyoo.web.app/install), select **Get app** and choose the Confluence site. Connect Jira on the same site for evidence requests and follow-up work. Open **Kyoo → University settings** in Confluence to configure the institution, spaces, project and participants. Each installation starts with its own records.
 
 ## Run a review
 

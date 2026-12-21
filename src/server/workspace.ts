@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { mapLimit } from '../integrations/http'
 import {
   activePerson,
   checks,
@@ -10,7 +11,7 @@ import {
   searchPeople,
   spaces,
 } from '../integrations/setup'
-import { type Auth, account, key, numeric, settings } from '../shared/access'
+import { type Auth, account, key, localPerson, numeric, settings } from '../shared/access'
 import { ensure } from '../shared/errors'
 import { contributorOnly } from './authority'
 import { administrator, empty, endpoint, mutation } from './context'
@@ -20,12 +21,14 @@ export const workspace = {
   welcome: endpoint(empty, async (ctx): Promise<Auth> => {
     const [actor, admin] = await Promise.all([me(ctx.actor), ctx.admin().catch(() => false)])
     const cfg = ctx.config?.data
+    const profile = cfg?.members.find((m) => m.id === actor.id)
     const site =
       cfg && (admin || ctx.roles.length)
         ? { name: cfg.name, zone: cfg.zone, campus: cfg.campus }
         : undefined
     return {
-      actor,
+      actor: localPerson(actor, profile),
+      position: profile?.position,
       roles: ctx.roles,
       admin,
       site,
@@ -97,7 +100,13 @@ export const workspace = {
       'Someone changed the setup. Refresh and compare your changes.',
       'changed',
     )
-    const failures = (await checks(p.settings, ctx.actor)).filter((r) => !r.ok)
+    const known = new Map(ctx.config?.data.members.map((m) => [m.id, m.name]))
+    const members = await mapLimit(p.settings.members, async (m) => ({
+      ...m,
+      name: known.get(m.id) ?? (await activePerson(m.id)).name,
+    }))
+    const next = settings.parse({ ...p.settings, members })
+    const failures = (await checks(next, ctx.actor)).filter((r) => !r.ok)
     ensure(!failures.length, failures.map((f) => f.label + ' — ' + f.message).join(' '))
     const r = await ctx.store.append(
       'settings',
@@ -105,7 +114,7 @@ export const workspace = {
       p.version,
       'Configured university',
       p.op,
-      p.settings,
+      next,
     )
     return { version: r.version }
   }),

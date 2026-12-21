@@ -50,7 +50,11 @@ function Layout({ children, count = 0 }: { children: ReactNode; count?: number }
   const menu = useRef<HTMLButtonElement>(null)
   const current = path[0] === 'new' ? 'checklists' : path[0] || 'overview'
   const user = (
-    <Who actor={auth.actor} job={roleLabels[auth.roles[0]] ?? 'Site administrator'} self />
+    <Who
+      actor={auth.actor}
+      job={auth.position ?? roleLabels[auth.roles[0]] ?? 'Site administrator'}
+      self
+    />
   )
   // biome-ignore lint/correctness/useExhaustiveDependencies: close on path changes including browser navigation
   useEffect(() => {

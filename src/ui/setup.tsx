@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import {
   assistedReadingModel,
   dailyModelLimit,
+  localPerson,
   modelHoldUSD,
   modelLimitUSD,
   type Person,
@@ -101,6 +102,13 @@ function Configure({ data: initial }: { data: Output<'setup'> }) {
         j === i ? { ...m, roles: yes ? [...m.roles, role] : m.roles.filter((r) => r !== role) } : m,
       ),
     })
+  function editProfile(i: number, key: 'alias' | 'position', value: string) {
+    update({
+      members: cfg.members.map((m, j) =>
+        j === i ? { ...m, [key]: value.trim() ? value : undefined } : m,
+      ),
+    })
+  }
   function save(finish: boolean) {
     void run(async () => {
       if (!cfg.name || !cfg.campus)
@@ -398,7 +406,10 @@ function Configure({ data: initial }: { data: Output<'setup'> }) {
           <fieldset key={m.id} className="ky-member">
             <legend>{m.name}</legend>
             <div className="ky-space">
-              <Who actor={m} job={m.roles.map((r) => roleLabels[r]).join(' · ')} />
+              <Who
+                actor={localPerson(m, m)}
+                job={m.position ?? m.roles.map((r) => roleLabels[r]).join(' · ')}
+              />
               <Btn
                 className="qa-lean"
                 onClick={() => update({ members: cfg.members.filter((n) => n.id !== m.id) })}
@@ -406,6 +417,24 @@ function Configure({ data: initial }: { data: Output<'setup'> }) {
                 Remove
               </Btn>
             </div>
+            <details>
+              <summary>Edit Kyoo profile</summary>
+              <div className="ky-grid">
+                <Input
+                  label="Name in Kyoo"
+                  maxLength={80}
+                  placeholder={m.name}
+                  value={m.alias ?? ''}
+                  set={(value) => editProfile(i, 'alias', value)}
+                />
+                <Input
+                  label="Job title"
+                  maxLength={80}
+                  value={m.position ?? ''}
+                  set={(value) => editProfile(i, 'position', value)}
+                />
+              </div>
+            </details>
             <div className="ky-options">
               {(Object.keys(roleLabels) as Role[]).map((r) => (
                 <Tick key={r} checked={m.roles.includes(r)} set={(yes) => change(i, r, yes)}>

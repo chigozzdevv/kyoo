@@ -2,11 +2,64 @@ import { describe, expect, it } from 'vitest'
 import { allow, assigned, contributorOnly, mayDecide, mayShowPanel } from '../src/server/authority'
 import { once } from '../src/server/operations'
 import { type Bounds, restrictedPage } from '../src/server/restrictions'
-import { settings, today } from '../src/shared/access'
+import { localPerson, localSettings, type Settings, settings, today } from '../src/shared/access'
 import { Problem } from '../src/shared/errors'
 import { database } from './db'
 
 describe('Kyoo access boundaries', () => {
+  it('keeps exercise profiles local and resolves assignments by account even when names change', async () => {
+    const person = { id: 'staff', name: 'Directory name' }
+    const original = settings.parse({
+      name: 'College',
+      campus: 'North',
+      zone: 'UTC',
+      sessions: [],
+      spaces: ['12'],
+      home: '14',
+      project: 'QA',
+      issueType: '124',
+      closedTransition: '',
+      separate: true,
+      retention: 7,
+      ai: false,
+      assets: '',
+      graphQuery: '',
+      members: [
+        { id: 'planning', name: 'Lead', roles: ['lead'] },
+        { ...person, roles: ['contributor'] },
+      ],
+    })
+    const profile = { ...original.members[1], alias: 'Acting Head', position: 'Department head' }
+    const config = settings.parse({ ...original, members: [original.members[0], profile] })
+    const connect = database(),
+      one = connect(),
+      two = connect('b', 'two')
+    await one.append('settings', 'installation', 0, 'Save', 'save', config)
+    await two.append('settings', 'installation', 0, 'Save', 'save', original)
+    const saved = (await one.require<Settings>('settings', 'installation')).data
+    const displayed = localSettings(saved).members[1]
+    expect(displayed).toEqual({
+      id: person.id,
+      name: profile.alias,
+      position: profile.position,
+      roles: ['contributor'],
+    })
+    expect(saved.members[1].name).toBe(person.name)
+    expect(
+      localSettings((await two.require<Settings>('settings', 'installation')).data).members[1].name,
+    ).toBe(person.name)
+    expect(localPerson({ id: 'other', name: 'Another' }, profile).name).toBe('Another')
+    const actor = { actor: displayed.id, roles: displayed.roles }
+    assigned(actor, person.id)
+    expect(() => assigned(actor, profile.alias)).toThrow()
+    expect(() => allow(actor, 'officer', 'reviewer')).toThrow()
+    for (const alias of [' LEAD ', 'Lead\nOfficer', 'acting   HEAD']) {
+      const added = { id: 'intern', name: 'Other', roles: ['contributor'], alias }
+      expect(settings.safeParse({ ...config, members: [...config.members, added] }).success).toBe(
+        false,
+      )
+    }
+  })
   it('requires the assigned contributor, an explicit reviewer and a distinct officer', () => {
     const user = { actor: 'academics', roles: ['contributor' as const] }
     assigned(user, user.actor)

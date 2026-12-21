@@ -23,14 +23,23 @@ export const account = z
   .regex(/^[a-zA-Z0-9:_-]{3,128}$/)
 export const line = z.string().trim().min(1).max(200)
 export const person = z.strictObject({ id: account, name: line })
+const profileText = line.max(80).regex(/^[^\p{Cc}\p{Cf}]+$/u)
 export const member = person.extend({
+  alias: profileText.optional(),
+  position: profileText.optional(),
   roles: z
     .array(z.enum(Object.keys(roleLabels) as [Role, ...Role[]]))
     .min(1)
     .max(6),
 })
 export type Person = z.infer<typeof person>
-export type Member = Person & { roles: Role[] }
+export type Member = z.infer<typeof member>
+export function localPerson(actor: Person, profile?: Member): Person {
+  return {
+    id: actor.id,
+    name: profile?.id === actor.id && profile.alias ? profile.alias : actor.name,
+  }
+}
 export type Space = { id: string; key: string; name: string }
 export type Project = { id: string; key: string; name: string }
 export type Page = { id: string; space: string; title: string; version: number }
@@ -86,6 +95,22 @@ export const settings = z
     if (!v.members.some((m) => m.roles.includes('lead'))) add('Assign an Academic Planning lead.')
     if (new Set(v.members.map((m) => m.id)).size !== v.members.length)
       add('Assign all roles for each person on a single row.')
+    const normalized = (s: string) => s.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ')
+    for (const m of v.members) {
+      if (!m.alias) continue
+      const alias = normalized(m.alias)
+      if (
+        v.members.some(
+          (other) =>
+            other.id !== m.id &&
+            (normalized(other.name) === alias ||
+              (other.alias && normalized(other.alias) === alias)),
+        )
+      ) {
+        add('Choose a Kyoo name that distinguishes this person from other members.')
+        break
+      }
+    }
     if (new Set(v.sessions.map((s) => s.name)).size !== v.sessions.length)
       add('Give each academic session a unique name.')
     for (const s of v.sessions) {
@@ -95,9 +120,21 @@ export const settings = z
     }
   })
 export type Settings = z.infer<typeof settings>
+// Only the installation settings retain both names. Never use a display name for access checks.
+export function localSettings(cfg: Settings): Settings {
+  return {
+    ...cfg,
+    members: cfg.members.map((m) => ({
+      ...localPerson(m, m),
+      roles: m.roles,
+      position: m.position,
+    })),
+  }
+}
 export type Site = Pick<Settings, 'name' | 'campus' | 'zone'>
 export type Auth = {
   actor: Person
+  position?: string
   roles: Role[]
   admin: boolean
   site?: Site

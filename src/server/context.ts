@@ -1,7 +1,7 @@
 import { getAppContext } from '@forge/api'
 import { z } from 'zod'
 import { permissions } from '../integrations/setup'
-import type { Role, Settings } from '../shared/access'
+import { localSettings, type Role, type Settings } from '../shared/access'
 import { Problem, permit, type Result } from '../shared/errors'
 import { allow } from './authority'
 import { db, ready } from './database'
@@ -20,7 +20,7 @@ export type Active = Context & { cfg: Settings }
 export function active(ctx: Context, ...roles: Role[]): Active {
   allow(ctx, ...roles)
   permit(ctx.config)
-  return { ...ctx, cfg: ctx.config.data }
+  return { ...ctx, cfg: localSettings(ctx.config.data) }
 }
 export async function administrator(ctx: Context) {
   permit(await ctx.admin())

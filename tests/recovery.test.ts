@@ -1,8 +1,38 @@
 import { expect, it } from 'vitest'
 import { readDelay, wikiStep } from '../src/integrations/recovery'
+import { ddl, digest, Journal } from '../src/server/journal'
 import { once } from '../src/server/operations'
 import { Problem } from '../src/shared/errors'
-import { database } from './db'
+import { database, sqliteQuery } from './db'
+
+it('recovers only a timed-out create-only attachment with the same parent, token and bytes', async () => {
+  const sql = sqliteQuery(ddl)
+  const journal = new Journal('tenant', 'officer', sql)
+  const key = 'file:123:output:programme'
+  const id = digest([journal.tenant, key])
+  const input = { title: 'review.pdf', fingerprint: 'version-one' }
+  const plan = {
+    key,
+    input,
+    createOnlyAttachment: true,
+    lookup: async () => undefined,
+    create: async (token: string) => token,
+  }
+  await journal.append('operation', id, 0, 'Started', 'start', {
+    phase: 'started',
+    fingerprint: digest(input),
+  })
+  await expect(once(journal, plan)).rejects.toThrow(/90 seconds/)
+  await sql('UPDATE kyoo_history SET recorded=recorded-91000 WHERE resource_id=?', [id])
+  await expect(once(journal, { ...plan, input: { ...input, title: 'other.pdf' } })).rejects.toThrow(
+    /different/,
+  )
+  await expect(once(journal, { ...plan, createOnlyAttachment: false })).rejects.toThrow(
+    /confirmation/,
+  )
+  expect(await once(journal, plan)).toBe('kyoo-' + id.slice(0, 32))
+  expect((await journal.get('operation', id))?.version).toBe(3)
+})
 
 it('allows the same upload after a failed permission read without replaying a confirmed write', async () => {
   const store = database()()

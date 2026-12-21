@@ -14,6 +14,9 @@ export type Plan<T> = {
   // Only reads may run here. A failed preflight cannot have sent a write.
   preflight?: () => Promise<void>
   create: (token: string) => Promise<T>
+  // Only for the Confluence create-only POST with a unique, deterministic
+  // filename. Never enable for updates, Jira, email, or other side effects.
+  createOnlyAttachment?: boolean
 }
 // A missing search result after a timeout is not proof that an external write failed.
 // An uncertain operation can only be reconciled, never blindly sent a second time.
@@ -44,11 +47,22 @@ export async function once<T>(store: Journal, plan: Plan<T>): Promise<T> {
     })
     return found
   }
-  if (saved && saved.data.phase !== 'rejected')
-    throw new Problem(
-      'This action is waiting for confirmation. Check the connected app, then refresh to reconcile it. Kyoo will not send it twice.',
-      'unknown',
-    )
+  if (saved && saved.data.phase !== 'rejected') {
+    if (plan.createOnlyAttachment && plan.key.startsWith('file:')) {
+      // The original resolver must have stopped. A late insert conflicts on
+      // the same parent and filename, so it cannot append another version.
+      ensure(
+        Date.now() - saved.at >= 90000,
+        'Confluence is confirming this upload. Retry in 90 seconds to check the same file.',
+        'retry',
+      )
+    } else {
+      throw new Problem(
+        'This action is waiting for confirmation. Check the connected app, then refresh to reconcile it. Kyoo will not send it twice.',
+        'unknown',
+      )
+    }
+  }
   const op = randomUUID()
   saved = await store.append<Attempt<T>>('operation', id, saved?.version ?? 0, 'Started', op, {
     fingerprint,

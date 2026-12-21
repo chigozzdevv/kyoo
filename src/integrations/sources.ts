@@ -363,6 +363,7 @@ export async function writeFile(
   await check()
   const id = await once<string>(c.store, {
     key: 'file:' + destination + ':' + op,
+    createOnlyAttachment: !previous,
     input: { fingerprint, title, destination, previous: previous && revKey(previous) },
     lookup: async (token) => {
       if (previous) {
@@ -377,9 +378,11 @@ export async function writeFile(
         )
         return now.ref.id
       }
-      return (await attachments(c, p.id, undefined, named(token))).results.find(
-        (a) => a.title === named(token),
-      )?.ref.id
+      const found = await attachments(c, p.id, undefined, named(token))
+      ensure(!found.more, 'Confirm the exact attachment before retrying this upload.')
+      const matches = found.results.filter((a) => a.title === named(token))
+      ensure(matches.length <= 1, 'Resolve the duplicate attachments before continuing.')
+      return matches[0]?.ref.id
     },
     preflight: async () => {
       await check()

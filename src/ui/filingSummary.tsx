@@ -161,6 +161,7 @@ export function FilingSummary({ p, reload }: Flow) {
   const guide = p.guide
   const action = () => {
     if (active) return <Next to={requestPath(p.id, active.id)}>View request</Next>
+    if (p.hidden) return <Next to={base + '/sources'}>Check access and replacements</Next>
     if (blocked)
       return canRefresh ? (
         <Next
@@ -296,7 +297,7 @@ export function FilingSummary({ p, reload }: Flow) {
             to={formRoute(p, t)}
           />
         )}
-        {t && !p.blank && (
+        {t && !p.blank && !p.hidden && (
           <Card
             icon={<BoxIcon icon={ScrollText} />}
             title="Verified original required"
@@ -313,33 +314,36 @@ export function FilingSummary({ p, reload }: Flow) {
         ) : (
           !t && <Card title={title} sub="Approved records and revisions" to={evidence} />
         )}
-        <Card
-          title={materials}
-          sub={
-            p.enclosures
-              ? unit(p.enclosures.length, 'file')
-              : nuc
-                ? 'Curriculum, timetables and exam papers'
-                : t
-                  ? 'Catalogue and supporting records'
-                  : 'Approved records for this channel'
-          }
-          icon={<BoxIcon icon={FolderClosed} />}
-          to={p.enclosures ? base + '/documents' : guide ? base + '/instructions' : evidence}
-        />
-        <Card
-          title="Filing instructions"
-          sub={
-            guide
-              ? guide.channel + ' · ' + date(guide.deadline) + ' · ' + officerName(p)
-              : 'Confirm destination, copies and officer'
-          }
-          icon={<BoxIcon icon={ScrollText} />}
-          to={base + '/instructions'}
-        />
+        {!p.hidden && (
+          <Card
+            title={materials}
+            sub={
+              p.enclosures
+                ? unit(p.enclosures.length, 'file')
+                : nuc
+                  ? 'Curriculum, timetables and exam papers'
+                  : t
+                    ? 'Catalogue and supporting records'
+                    : 'Approved records for this channel'
+            }
+            icon={<BoxIcon icon={FolderClosed} />}
+            to={p.enclosures ? base + '/documents' : guide ? base + '/instructions' : evidence}
+          />
+        )}
+        {!p.hidden && (
+          <Card
+            title="Filing instructions"
+            sub={
+              guide
+                ? guide.channel + ' · ' + date(guide.deadline) + ' · ' + officerName(p)
+                : 'Confirm destination, copies and officer'
+            }
+            icon={<BoxIcon icon={ScrollText} />}
+            to={base + '/instructions'}
+          />
+        )}
       </Group>
       <Internal p={p} />
-      {p.hidden > 0 && <Btn to={evidence}>Check access and replacements</Btn>}
       {pending && step ? (
         <span className="qa-micro" role="status">
           {step}

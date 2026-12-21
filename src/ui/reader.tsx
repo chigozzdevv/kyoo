@@ -133,15 +133,24 @@ export function Reader({ p, t, reload }: { t: Template } & Flow) {
               </Btn>
             </div>
           </div>
-          {!p.blank && (
+          {!p.blank && p.hidden > 0 ? (
             <Note>
-              Connect the unchanged original to review the blank document and render this edition.{' '}
-              {auth.roles.includes('reviewer') && editable(p) && (
-                <Btn className="qa-lean" to={here + '/template'}>
-                  Connect original
-                </Btn>
-              )}
+              The original is unavailable to this account.{' '}
+              <Btn className="qa-lean" to={here + '/sources'}>
+                Check access
+              </Btn>
             </Note>
+          ) : (
+            !p.blank && (
+              <Note>
+                Connect the unchanged original to review the blank document and render this edition.{' '}
+                {auth.roles.includes('reviewer') && editable(p) && (
+                  <Btn className="qa-lean" to={here + '/template'}>
+                    Connect original
+                  </Btn>
+                )}
+              </Note>
+            )
           )}
           <div className="fx-paperwell">
             {blank && !p.blank ? (

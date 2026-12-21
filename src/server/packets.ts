@@ -106,7 +106,7 @@ export async function dossier(c: Active, id: string): Promise<PacketInfo> {
   const changed = refs.filter((f) => can(f).stale).length
   const blocked: string[] = []
   if (!p.receipt) {
-    if (!result.status.eligible)
+    if (!result.status.eligible && !hidden)
       blocked.push('Resolve the open checklist items before preparing the final files.')
     if (
       p.review !== current.version ||

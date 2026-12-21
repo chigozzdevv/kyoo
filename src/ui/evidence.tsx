@@ -32,6 +32,7 @@ import { baseRef, fileLabel, labelAt, type RecordInfo, type Ref, revKey } from '
 import { CalendarUses } from './calendars'
 import { call, Feedback, Loading, useAction, useDesk, useLoad, useProtect } from './client'
 import { HistoryPage, ReviewPage, Status, Summary, touch, who, writable } from './dashboard'
+import { ComparisonTable, ExamSummary } from './evidenceTables'
 import { paper } from './illustration'
 import {
   Back,
@@ -62,40 +63,7 @@ export type Context = {
   base: string
   reload: () => void
 }
-export function Grid({
-  columns,
-  rows,
-  custom = false,
-}: {
-  columns: string[]
-  rows: ReactNode[][]
-  custom?: boolean
-}) {
-  const style = custom
-    ? {
-        gridTemplateColumns: '0.8fr repeat(' + (columns.length - 1) + ',minmax(115px,1fr))',
-        minWidth: Math.max(310, (columns.length - 1) * 115 + 95),
-      }
-    : undefined
-  return (
-    // biome-ignore lint/a11y/useSemanticElements: the supplied responsive layout uses an ARIA table with grid rows.
-    <div className="qa-table" role="table">
-      {[columns, ...rows].map((row, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: presentation-only grid with no component state
-        // biome-ignore lint/a11y/useSemanticElements: ARIA table row matches the original responsive table layout.
-        // biome-ignore lint/a11y/useFocusableInteractive: only the buttons inside the read-only cells are interactive.
-        <div className="qa-tableline" role="row" key={i} style={style}>
-          {row.map((cell, j) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: columns have fixed positions
-            <span key={j} role={i ? 'cell' : 'columnheader'}>
-              {cell}
-            </span>
-          ))}
-        </div>
-      ))}
-    </div>
-  )
-}
+export { Grid } from './evidenceTables'
 export function ItemStatus({ item: i }: { item: PresentedItem }) {
   return (
     <Status
@@ -223,48 +191,33 @@ function ExamMatrix({ c, base }: Context) {
   return (
     <>
       {exams.length > 0 && (
-        <section className="qa-matrix">
-          <div className="qa-matrix-label">
-            <h2>
-              {c.count
-                ? c.count + ' of ' + unit(exams.length, 'paper') + ' accepted'
-                : exams.filter((i) => i.ready).length +
-                  ' of ' +
-                  unit(exams.length, 'paper') +
-                  ' matched'}
-            </h2>
-          </div>
-          <Grid
-            columns={[
-              'Session',
-              ...terms.map((s) => s + (/semester|term/i.test(s) ? '' : ' semester')),
-            ]}
-            custom={terms.length !== 2}
-            rows={sessions.map((s) => [
-              s,
-              ...terms.map((t) => {
-                const items = exams.filter(
-                  (i) => i.course?.session === s && i.course.semester === t,
-                )
-                return items.length ? (
-                  <Btn
-                    key={t}
-                    className="qa-termcell"
-                    aria-label={termTitle(items[0].period) + ', ' + unit(items.length, 'paper')}
-                    to={base + '/term/' + periods.indexOf(items[0].period)}
-                  >
-                    <TermStatus items={items} />
-                    <Chevron />
-                  </Btn>
-                ) : (
-                  <span key={t} className="qa-micro">
-                    No exam scheduled
-                  </span>
-                )
-              }),
-            ])}
-          />
-        </section>
+        <ExamSummary
+          sessions={sessions}
+          terms={terms}
+          total={exams.length}
+          accepted={c.count}
+          matched={exams.filter((i) => i.ready).length}
+          renderTerm={(session, term) => {
+            const items = exams.filter(
+              (i) => i.course?.session === session && i.course.semester === term,
+            )
+            return items.length ? (
+              <Btn
+                key={term}
+                className="qa-termcell"
+                aria-label={termTitle(items[0].period) + ', ' + unit(items.length, 'paper')}
+                to={base + '/term/' + periods.indexOf(items[0].period)}
+              >
+                <TermStatus items={items} />
+                <Chevron />
+              </Btn>
+            ) : (
+              <span key={term} className="qa-micro">
+                No exam scheduled
+              </span>
+            )
+          }}
+        />
       )}
       {rest.map((i) => (
         <Card
@@ -668,21 +621,6 @@ export function Comparison({
   expected: string
 }) {
   const [inspect, set] = useState<Ref>()
-  const point = (name: string) =>
-    m.points.find((p) => p.startsWith(name + ' · '))?.slice(name.length + 3)
-  const o = i.course
-  const values = o
-    ? [
-        ['Course', o.code, point('Course code')],
-        ['Title', o.name, point('Title')],
-        ['Session', o.session, point('Session')],
-        ['Semester', o.semester, point('Semester')],
-        ...(o.date ? [['Exam date', o.date, point('Exam date')]] : []),
-      ]
-    : [
-        ['Evidence', i.target || expected, m.points.join(' · ') || m.location],
-        ...(i.period ? [['Period', i.period, point('Academic session')]] : []),
-      ]
   const bad = m.result === 'wrong' || m.result === 'unreadable'
   return (
     <div className="qa-stack qa-comparison">
@@ -705,16 +643,7 @@ export function Comparison({
         <span className="qa-work-link">{inspect ? 'Close preview' : 'View file'}</span>
         <Chevron />
       </Btn>
-      <Grid
-        columns={['Check', o ? 'Timetable' : 'Required', 'In the file']}
-        rows={values.map(([n, b, a]) => [
-          n,
-          b,
-          <span key={n} className={bad && b !== a ? 'qa-issue qa-em' : ''}>
-            {a || 'Verify in source'}
-          </span>,
-        ])}
-      />
+      <ComparisonTable item={i} candidate={m} expected={expected} />
       {hasReviewFinding(m) && (
         <Note
           tone={bad ? 'qa-issue' : m.result === 'match' ? 'qa-ok' : 'qa-dim'}

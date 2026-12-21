@@ -50,9 +50,10 @@ import {
   Title,
 } from './parts'
 import { Inspect, Memo, Selected, uuid } from './records'
+import { unit } from './unit'
 
 export type ReviewView = Output<'review'>
-export const unit = (n: number, s: string, m = s + 's') => n + ' ' + (n === 1 ? s : m)
+export { unit }
 export function ShellTitle({
   title,
   children,

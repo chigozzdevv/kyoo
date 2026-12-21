@@ -1,16 +1,14 @@
 import {
   ArrowLeft,
   ArrowUpRight,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   Maximize2,
   Minimize2,
   ShieldCheck,
 } from 'lucide-react'
 import { useState } from 'react'
-import { places, type Question, questions, type Sheet, type Template } from '../forms/schema'
+import { places, questions, type Sheet, type Template } from '../forms/schema'
 import { templateFor } from '../forms/templates'
 import { baseRef, type Proof, type RecordInfo } from '../shared/source'
 import {
@@ -28,6 +26,7 @@ import { Pdf } from './pdf'
 import { unit } from './planning'
 import { WordPage } from './preview'
 import { Selected, uuid } from './records'
+import { TemplateField } from './templateField'
 
 function OriginalWord({ t, s, version }: { t: Template; s: Sheet; version: number }) {
   const state = useLoad(
@@ -125,45 +124,6 @@ function OriginChooser({
         <Note>Ask an academic reviewer to connect an accessible copy of the original.</Note>
       )}
     </Screen>
-  )
-}
-
-function Guidance({ t, f, s }: { t: Template; f: Question; s: Sheet }) {
-  const used = places(t, f.id).filter((x) => x.id !== s.id)
-  const when = f.when
-  const condition = when && questions(t).find((q) => q.id === when[0])
-  return (
-    <div className="ky-mapping qa-col">
-      {f.help && <p>{f.help}</p>}
-      {when && condition && (
-        <p>
-          Applies when “{condition.title}” is “{when[1]}”.
-        </p>
-      )}
-      {!!f.choices?.length && <p>{f.choices.join(' · ')}</p>}
-      {f.periods && (
-        <p>
-          {unit(f.periods.count, 'period')}
-          {f.periods.each ? ' · ' + unit(f.periods.each, 'row') + ' per period' : ''}
-        </p>
-      )}
-      {!!f.columns?.length && (
-        <ol>
-          {f.columns.map((col, i) => (
-            <li key={col.title + String(i)}>
-              {col.title}
-              {col.calculation ? ' · ' + col.calculation.note : ''}
-            </li>
-          ))}
-        </ol>
-      )}
-      {!!f.totals?.length && (
-        <p>Kyoo calculates a total across rows for {unit(f.totals.length, 'column')}.</p>
-      )}
-      {f.na && <p>Explain any “not applicable” decision.</p>}
-      {!!used.length && <p>Also used in {used.map((x) => x.title).join(', ')}.</p>}
-      <span className="qa-micro">A reviewer checks the source and version before approval.</span>
-    </div>
   )
 }
 
@@ -282,25 +242,24 @@ function OriginalViewer({
             {s.fields.map((f) => {
               const open = focus === f.id
               return (
-                <section key={f.id} className={'fx-record' + (open ? ' fx-open' : '')}>
-                  <Btn
-                    className="fx-field"
-                    aria-expanded={open}
-                    onClick={() => pick(open ? '' : f.id)}
-                  >
-                    <span className="qa-name">
-                      <span className="fx-field-name">{f.title}</span>
-                      <span className="fx-field-value">
-                        {f.kind === 'table'
-                          ? unit(f.columns?.length ?? 0, 'column')
-                          : f.kind[0].toUpperCase() + f.kind.slice(1)}
-                        {f.when ? ' · Conditional' : ''}
-                      </span>
-                    </span>
-                    {open ? <ChevronUp /> : <ChevronDown />}
-                  </Btn>
-                  {open && <Guidance t={t} f={f} s={s} />}
-                </section>
+                <TemplateField
+                  key={f.id}
+                  field={f}
+                  open={open}
+                  toggle={() => pick(open ? '' : f.id)}
+                  condition={
+                    open && f.when
+                      ? questions(t).find((q) => q.id === f.when?.[0])?.title
+                      : undefined
+                  }
+                  used={
+                    open
+                      ? places(t, f.id)
+                          .filter((x) => x.id !== s.id)
+                          .map((x) => x.title)
+                      : undefined
+                  }
+                />
               )
             })}
             {s.id === 'n59' && <Note>The authorised officer signs outside Kyoo.</Note>}

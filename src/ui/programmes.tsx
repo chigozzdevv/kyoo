@@ -7,6 +7,7 @@ import {
   offeringKey,
   type Programme,
   periodLabel,
+  programmeLocations,
   scheduleColumns,
 } from '../shared/directory'
 import { ensure } from '../shared/errors'
@@ -50,10 +51,12 @@ function Directory({ add }: { add: boolean }) {
   if (!state.data) return <Loading state={state} />
   const { subjects, members } = state.data
   if (add) return <Edit members={members} assets={state.data.assets} />
+  const locations = programmeLocations(subjects.map((p) => p.data))
+  const heads = new Map(members.map((m) => [m.id, m.name]))
+  const showHeads = subjects.some(({ data }) => data.head && heads.has(data.head))
   return (
     <main className="qa-overview qa-arrive">
       <HomeTitle
-        context={subjects.length + ' programme' + (subjects.length === 1 ? '' : 's')}
         action={
           canPlan(auth.roles) ? (
             <div className="ky-actions">
@@ -68,16 +71,27 @@ function Directory({ add }: { add: boolean }) {
         Programmes
       </HomeTitle>
       <section className="qa-directory qa-faculty">
-        <div className="qa-directory-head">
-          <span>Programme</span>
-          <span>Head of department</span>
-        </div>
-        {subjects.map((p) => (
-          <Btn key={p.id} className="qa-workrow qa-index-row" to={'programmes/' + p.id}>
+        {!!subjects.length && (
+          <div className="qa-directory-head">
+            <span>Programme</span>
+            <span>{showHeads ? 'Head of department' : 'Campus'}</span>
+          </div>
+        )}
+        {subjects.map(({ id, data }, i) => (
+          <Btn key={id} className="qa-workrow qa-index-row" to={'programmes/' + id}>
             <Pair
               row
-              title={p.data.name}
-              sub={members.find((m) => m.id === p.data.head)?.name || 'Unassigned'}
+              title={
+                showHeads ? (
+                  <span className="qa-programme-location">
+                    {data.name}
+                    <span className="qa-micro">{locations[i]}</span>
+                  </span>
+                ) : (
+                  data.name
+                )
+              }
+              sub={showHeads ? heads.get(data.head || '') || 'Unassigned' : locations[i]}
             />
             <Chevron />
           </Btn>

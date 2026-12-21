@@ -12,6 +12,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { Member } from '../shared/access'
 import { applicable, subjectsFor } from '../shared/applicable'
+import { programmeLocations } from '../shared/directory'
 import { ensure } from '../shared/errors'
 import { distinct, examAlternative, reviewPath } from '../shared/review'
 import { baseRef, type RecordInfo } from '../shared/source'
@@ -671,6 +672,7 @@ function Choose({ data }: { data: Output<'reviewChoices'> }) {
   const [confirm, next] = useState(false)
   const bodies = distinct(available.map((e) => e.code))
   const programmes = data.subjects.filter((s) => raw && applicable(raw, s))
+  const locations = programmeLocations(programmes)
   const institution = raw?.subject === 'Institution'
   const subject = !institution
     ? (programmes.find((s) => s.id === p) ??
@@ -784,7 +786,10 @@ function Choose({ data }: { data: Output<'reviewChoices'> }) {
               label="Programme"
               placeholder="Choose a programme"
               value={programme || ''}
-              choices={programmes.map((s) => ({ id: s.id, name: s.name + ' · ' + s.campus }))}
+              choices={programmes.map((s, i) => ({
+                id: s.id,
+                name: s.name + ' · ' + locations[i],
+              }))}
               set={set}
             />
           ) : (
@@ -808,12 +813,7 @@ function Choose({ data }: { data: Output<'reviewChoices'> }) {
               </div>
             </div>
           ) : (
-            <Text
-              label="Review cycle"
-              value={when}
-              set={year}
-              placeholder="Enter the applicable cycle"
-            />
+            <Text label="Review cycle" value={when} set={year} />
           )}
           {choices.length > 1 && (
             <Select
@@ -841,15 +841,6 @@ function Choose({ data }: { data: Output<'reviewChoices'> }) {
         </Note>
       )}
       <section className="qa-stdgroup">
-        <Section
-          action={
-            <Btn to={'standards/' + ed.id} className="qa-lean">
-              <BookOpen /> View standard
-            </Btn>
-          }
-        >
-          Standard
-        </Section>
         <div className="qa-stdtitle">
           <Pair
             title={ed.issuer}
@@ -863,9 +854,14 @@ function Choose({ data }: { data: Output<'reviewChoices'> }) {
               ed.edition
             }
           />
+          <Btn to={'standards/' + ed.id} className="qa-lean">
+            <BookOpen /> View standard
+          </Btn>
         </div>
         <details className="ky-detail">
-          <summary>{unit(ed.sources.length, 'document')}</summary>
+          <summary>
+            {subject || institution ? unit(ed.sources.length, 'document') : 'Source documents'}
+          </summary>
           <Docs ed={ed} open={view} />
         </details>
       </section>

@@ -86,8 +86,6 @@ body{margin-left:var(--ky-frame-left,0px);width:var(--ky-frame-width,auto)}
 #qa-desk .ky-batch button{text-align:left;white-space:normal;overflow-wrap:anywhere}
 #qa-desk .qa-comparison button.qa-preview{text-align:left;width:100%}
 #qa-desk .qa-matrix>.qa-table{overflow:auto}
-#qa-desk .qa-bodyset .qa-bodies{flex-wrap:wrap}
-#qa-desk .qa-bodyset .qa-chose{min-width:70px}
 
 #qa-desk fieldset.qa-modes {border:none;margin:0;padding:0;min-width:0}
 #qa-desk .ky-batchrow {padding-block:12px;border-bottom:1px solid var(--qa-hair)}

@@ -2,7 +2,6 @@ import {
   BookOpen,
   ChevronRight,
   History,
-  Info,
   Landmark,
   Library,
   Pencil,
@@ -79,7 +78,6 @@ function StandardsHome({ manage }: { manage: boolean }) {
           .join(' · ')}
       />
       <span className="qa-index-meta">{e.edition}</span>
-      <span className="qa-index-meta qa-num">{e.count}</span>
       <Chevron />
     </Btn>
   )
@@ -90,27 +88,10 @@ function StandardsHome({ manage }: { manage: boolean }) {
         {canPlan(auth.roles) && <NewReview />}
       </ShellTitle>
       <ImpactAlert />
-      {!!drafts.length && (
-        <section className="qa-stdgroup">
-          <Section>Drafts</Section>
-          {drafts.map((e) => (
-            <Btn key={e.id} className="qa-workrow qa-stdrow" to={draftPath(e.id)}>
-              <span className="qa-std-symbol">
-                <BookOpen />
-              </span>
-              <Pair row title={e.code || e.name} sub="Private standard" />
-              <span className="qa-draftnote">Draft v{e.rev}</span>
-              <span className="qa-index-meta qa-num">{e.count}</span>
-              <Chevron />
-            </Btn>
-          ))}
-        </section>
-      )}
       <section className="qa-stdgroup">
         <div className="qa-stdhead">
           <span>Standard</span>
           <span>Edition</span>
-          <span className="qa-num">Checks</span>
         </div>
         {editions.filter((e) => !e.private).map(row)}
       </section>
@@ -120,12 +101,21 @@ function StandardsHome({ manage }: { manage: boolean }) {
           {editions.filter((e) => e.private).map(row)}
         </section>
       )}
-      <div className="qa-basenote">
-        <Info />
-        <span className="qa-micro">
-          Kyoo maintains the shared catalogue. Standards you add stay private to your university.
-        </span>
-      </div>
+      {!!drafts.length && (
+        <details className="ky-detail">
+          <summary>Drafts ({drafts.length})</summary>
+          {drafts.map((e) => (
+            <Btn key={e.id} className="qa-workrow qa-stdrow" to={draftPath(e.id)}>
+              <span className="qa-std-symbol">
+                <BookOpen />
+              </span>
+              <Pair row title={e.code || e.name} />
+              <span className="qa-index-meta">v{e.rev}</span>
+              <Chevron />
+            </Btn>
+          ))}
+        </details>
+      )}
     </main>
   )
 }

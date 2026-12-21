@@ -28,6 +28,12 @@ export const details = z.strictObject({
   asset: numeric.optional(),
 })
 export type Programme = z.infer<typeof details>
+export function programmeLocations(list: Pick<Programme, 'name' | 'campus' | 'code'>[]) {
+  const keys = list.map((p) => JSON.stringify([p.name.trim(), p.campus.trim()]).toLowerCase())
+  const counts = new Map<string, number>()
+  for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1)
+  return list.map((p, i) => (counts.get(keys[i]) === 1 ? p.campus : p.campus + ' · ' + p.code))
+}
 export type Offering = {
   code: string
   name: string

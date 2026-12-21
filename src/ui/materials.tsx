@@ -182,6 +182,13 @@ export function Materials({ p, reload }: Flow) {
           Request supporting record
         </Btn>
       )}
+      {editable(p) &&
+        templateFor(p.template)?.code === 'NUC/SSF/UG' &&
+        (can || auth.roles.includes('lead')) && (
+          <Btn className="qa-lean" to={here + '/return'}>
+            Use CSV for form answers
+          </Btn>
+        )}
       {p.requests.length > 0 && (
         <Group title="Supporting requests">
           {p.requests.map((w) => (

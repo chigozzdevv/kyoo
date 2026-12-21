@@ -3,6 +3,7 @@ import { templateFor } from '../forms/templates'
 import { CheckFiles, Reopen, ReviewPdf } from './approval'
 import { call, Loading, useDesk, useLoad } from './client'
 import { DocumentList, Filed, FilingSummary } from './filingSummary'
+import { FormReturn } from './formReturn'
 import { HandoffView, RecordReceipt } from './handoff'
 import { Instructions } from './instructions'
 import { Materials, PacketLog, RequestRecord, Supporting } from './materials'
@@ -34,6 +35,8 @@ function Detail({ p, reload }: Flow) {
         return <RequestRecord p={p} />
       case 'sources':
         return <Materials {...props} />
+      case 'return':
+        return t && <FormReturn {...props} t={t} />
       case 'template':
       case 'support':
         return <Supporting {...props} />

@@ -62,6 +62,21 @@ The two accounts continued the same private exercise. The contributor supplied a
 | Test the signature gate | The reviewer approved the package for sign-off. With no signed copy, confirmation was blocked and the approval remained intact. |
 | Recheck after deployment | In development release 5.28.0, the officer’s direct download matched the preview download byte for byte. Confirmation stayed hidden until upload. The contributor opened the exact sign-off URL and saw only the access message and a route to Requests. All eight related requests showed Approved and none remained open. Switching back to the officer restored access. |
 
+### Filing the complete form and inspecting records
+
+The same version-four package continued through the private development installation. These are the results observed through release 5.31.0.
+
+| Check | Observed result |
+| --- | --- |
+| Identify each participant | The administrator set local names and job titles for three accounts. After reopening settings, all 41 existing controls outside the new profile fields and directory search retained their values. The two departmental accounts had contributor access only. |
+| Confirm the signed form | The participant supplied the officer mark. It was applied externally on PDF page 59. The original and signed downloads each matched their respective files byte for byte. |
+| Recover from the Forge runtime limit | The first live comparison exceeded 25 seconds. After switching to server-verified batches of at most 20 pages, all 107 pages passed. A separate session confirmed that officer sign-off was locked. |
+| Verify the delivered archive | The officer downloaded a ZIP containing the signed form and 38 supporting PDFs. All 39 digests matched the approved set. The local archive received 200 pages, read back the ZIP and produced a dated receipt. The officer uploaded that receipt and the second session confirmed the saved reference. |
+| Inspect the filed evidence | The internal review opened the graduate survey and the four certified departmental records. The checklist required completion of the agenda as well as all five evidence requests. The visit was closed with two requests for clarification. |
+| Enforce independent assignments | The private Jira project rejected assignment to a site user without project access. Adding the user as a project member enabled a separate corrective request. The first contributor opened their assigned request but could not see the second contributor’s instructions or upload control through a direct Kyoo link. |
+
+The two new corrective replies and final outcome remain open. This exercise used a local archive without contacting an accreditor.
+
 ## Earlier exam-only PDF exercise
 
 The private two-account review used a training timetable and 30 exam papers across six semesters.

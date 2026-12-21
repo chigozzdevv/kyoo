@@ -47,6 +47,20 @@ On the private development site, the Banking and Finance exercise covered all 24
 
 Opening Prepare submission created the first evidence version with 59 source records. The August 2025 Self-Study Form initially showed 126 answers to review. Checklist approval alone did not authorise filing.
 
+### Preparing the full Self-Study Form
+
+The two accounts continued the same private exercise. The contributor supplied a CSV, the full prospectus with regulations and the filing instructions through three Jira requests. The reviewer inspected and approved the records. Version four contained 62 sources.
+
+| Check | Observed result |
+| --- | --- |
+| Draft and review separately | With temporary academic reviewer access, the contributor saved 121 sourced answers and linked seven attachment questions to the relevant pages of the prospectus. Two conditional fields brought the active total to 128. |
+| Restore access | Removing the temporary role restored all 31 original settings. The contributor could still open closed requests. The form link now led to Access unavailable. Independent review remained enabled. |
+| Verify the answers | The second account checked the 121 distinct CSV answers against their line ranges, including all pages of the tables, then reviewed the seven attachments. The form became ready to prepare. |
+| Recover from an interruption | Forge recorded a 25-second timeout and Confluence returned rate-limit responses. After separating rendering, storage and final verification, the same submission resumed with one version-four PDF on its restricted page. |
+| Check the review PDF | The file downloaded from Kyoo had 107 pages. Text, page sizes and drawing operations matched the separately rendered form on every page. Page 60 retained the original edition’s page number. The last continuation sheet accounted for graduates without employer reports. |
+| Review the delivery list | All 39 files passed the live checks. The single prospectus covered seven questions. The other attachments were 30 papers, five calendars, the curriculum and the teaching timetable. The working CSV, personnel files and inspection-only evidence were excluded. |
+| Test the signature gate | The reviewer approved the package for sign-off. With no signed copy, confirmation was blocked and the approval remained intact. |
+
 ## Earlier exam-only PDF exercise
 
 The private two-account review used a training timetable and 30 exam papers across six semesters.

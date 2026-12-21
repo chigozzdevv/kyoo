@@ -228,16 +228,20 @@ export function ComparePdf({
             Certification · Page {certification.page}
           </Btn>
         )}
-        <Download name={name} proof={proof} />
+        {!other && <Download name={name} proof={proof} />}
       </div>
       <div className="ky-pdf-compare">
         <div>
-          {other && <span className="qa-hint">Approved copy</span>}
+          {other && <Download name={name} proof={proof} label="Download approved copy" />}
           <Pdf proof={proof} page={page} caption={name} />
         </div>
         {other && (
           <div>
-            <span className="qa-hint">Signed copy</span>
+            <Download
+              name={name.replace(/\.pdf$/i, '') + '-signed.pdf'}
+              proof={other}
+              label="Download signed copy"
+            />
             <Pdf proof={other} page={page} caption="Signed copy" />
           </div>
         )}

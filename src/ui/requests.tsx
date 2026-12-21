@@ -263,6 +263,7 @@ function InboxPage({ tasks }: { tasks: ReturnType<typeof useTasks> }) {
       {tasks.warning}
       {categories.map(([name, match]) => {
         const rows = list.filter(match)
+        if (name === 'Closed') rows.sort((a, b) => b.created - a.created)
         if (!rows.length) return null
         const group = (
           <div key={name} className="qa-ruleline">
@@ -272,7 +273,12 @@ function InboxPage({ tasks }: { tasks: ReturnType<typeof useTasks> }) {
                   icon={t.pending ? Inbox : closed(t) ? Check : Clock3}
                   tone={t.pending ? 'info' : closed(t) ? 'ok' : 'grey'}
                 />
-                <Pair title={t.name + ' · ' + t.rule} sub={staff ? detail(t) : t.requestKey} />
+                <Pair
+                  title={t.rule}
+                  sub={[t.name, t.cycle, staff ? detail(t) : t.requestKey]
+                    .filter(Boolean)
+                    .join(' · ')}
+                />
                 <span className="qa-taskfacts">
                   <span className="qa-filecount">{status(t)}</span>
                   {!closed(t) && <span className="qa-rowdate">{due(t)}</span>}

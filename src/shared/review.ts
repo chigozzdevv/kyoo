@@ -305,6 +305,29 @@ export const tickFor = (s: Checkpoint) =>
         ? 'amber'
         : 'grey'
 export const labelFor = (s: Checkpoint) => (s === 'For review' ? 'Ready to review' : s)
+export function inHistory(
+  b: Pick<
+    ReviewCard,
+    | 'submitted'
+    | 'newer'
+    | 'partial'
+    | 'count'
+    | 'selected'
+    | 'changed'
+    | 'open'
+    | 'needsAttention'
+    | 'visit'
+    | 'target'
+  >,
+) {
+  return (
+    !!b.newer ||
+    (!b.needsAttention &&
+      !b.open &&
+      !b.changed &&
+      (b.submitted || (b.partial && b.count === b.selected && !b.visit && !b.target)))
+  )
+}
 export const description = (r: Pick<ReviewCard, 'code' | 'cycle' | 'commission'>) =>
   [r.code, r.commission, r.cycle].filter(Boolean).join(' · ')
 export const reviewPath = (id: string) => 'checklists/' + id

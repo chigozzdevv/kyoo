@@ -20,6 +20,7 @@ import { canPlan, today } from '../shared/access'
 import {
   batchRows,
   description,
+  inHistory,
   isGap,
   type PresentedCheck,
   type PreviewScan,
@@ -121,33 +122,38 @@ export function Library() {
   const { auth } = useDesk()
   const { state, links, all, hasMore } = useReviewList()
   if (!state.data) return <Loading state={state} />
+  const current = all.filter((b) => !inHistory(b))
+  const past = all.filter(inHistory).sort((a, b) => b.at - a.at)
+  const rows = (reviews: ReviewCard[]) =>
+    reviews.map((b) => (
+      <Btn key={b.id} className="qa-workrow qa-index-row" to={reviewPath(b.id)}>
+        <Pair row title={b.name} sub={description(b) + ' · ' + hint(b)} />
+        <span className="qa-index-meter">
+          <span className="qa-index-meta">
+            {b.count} of {b.selected} approved
+          </span>
+          <span className="qa-track" aria-hidden="true">
+            <span style={{ width: (b.selected ? (100 * b.count) / b.selected : 0) + '%' }} />
+          </span>
+        </span>
+        <Chevron />
+      </Btn>
+    ))
   return (
     <main className="qa-overview qa-arrive">
-      <HomeTitle
-        context={unit(all.length, 'checklist') + (hasMore ? ' shown' : '')}
-        action={canPlan(auth.roles) ? <NewReview /> : null}
-      >
-        Checklists
-      </HomeTitle>
+      <HomeTitle action={canPlan(auth.roles) ? <NewReview /> : null}>Checklists</HomeTitle>
       <div className="qa-directory">
         <div className="qa-directory-head">
           <span>Review</span>
           <span>Requirements</span>
         </div>
-        {all.map((b) => (
-          <Btn key={b.id} className="qa-workrow qa-index-row" to={reviewPath(b.id)}>
-            <Pair row title={b.name} sub={description(b) + ' · ' + hint(b)} />
-            <span className="qa-index-meter">
-              <span className="qa-index-meta">
-                {b.count} of {b.selected} approved
-              </span>
-              <span className="qa-track" aria-hidden="true">
-                <span style={{ width: (b.selected ? (100 * b.count) / b.selected : 0) + '%' }} />
-              </span>
-            </span>
-            <Chevron />
-          </Btn>
-        ))}
+        {rows(current)}
+        {past.length > 0 && (
+          <details className="ky-detail ky-history" open={!current.length && !hasMore}>
+            <summary>History ({past.length})</summary>
+            {rows(past)}
+          </details>
+        )}
         {!all.length && !hasMore && <div className="qa-work-empty">No reviews yet.</div>}
         {links}
       </div>
@@ -244,7 +250,7 @@ export function Overview({ tasks = [], banner }: { tasks?: Attention[]; banner?:
         id: b.id + label,
         to,
         title: b.name,
-        sub: label + ' · ' + date(due),
+        sub: description(b) + ' · ' + label + ' · ' + date(due),
         action: due < day ? 'Overdue' : 'Open',
         due,
       }

@@ -38,9 +38,8 @@ export function ticket(
     version: row.version,
     name: r.name,
     rule: w.extra
-      ? w.extra.purpose === 'support'
-        ? 'Submission documents'
-        : 'Inspection follow-up'
+      ? (state && !issue && w.extra.check.items[0]?.title.trim()) ||
+        (w.extra.purpose === 'support' ? 'Submission documents' : 'Inspection follow-up')
       : rule?.title || 'Follow-up',
     purpose: w.extra?.purpose,
     target: w.extra?.purpose === 'finding' ? w.extra.target : undefined,

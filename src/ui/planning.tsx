@@ -354,7 +354,6 @@ export function Excluded({
             onChange={(e) => change(e.target.value)}
             required
             maxLength={3000}
-            placeholder="For example, an internal review of exam papers."
           />
         </Field>
       ) : (
@@ -882,7 +881,9 @@ function Choose({ data }: { data: Output<'reviewChoices'> }) {
         <span className="qa-micro">
           {current
             ? 'A review already exists for this cycle.'
-            : unit(ed.rules.length, 'check') + ' · Version ' + ed.rev}
+            : subject || institution
+              ? unit(ed.rules.length, 'requirement')
+              : null}
         </span>
         {current ? (
           <div className="ky-options">

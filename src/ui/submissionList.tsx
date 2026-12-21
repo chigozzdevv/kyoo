@@ -38,7 +38,7 @@ export function SubmissionList() {
               const extra = filingLabel(
                 description(r),
                 d.next
-                  ? date(d.next)
+                  ? 'Next review ' + date(d.next)
                   : direct
                     ? d.state
                     : r.cycle.includes(r.edition)

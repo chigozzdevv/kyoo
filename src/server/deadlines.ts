@@ -38,7 +38,7 @@ export function submissionEvents(id: string, r: Review, p: Packet, now: string) 
       review: id,
       to,
       title: r.name,
-      sub,
+      sub: [r.edition.code, r.plan.cycle, sub].filter(Boolean).join(' · '),
       action: due && due < now ? 'Overdue' : action,
       due,
       owner,

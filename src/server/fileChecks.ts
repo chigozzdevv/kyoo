@@ -86,7 +86,8 @@ async function checkMark(page: PDFPageProxy) {
   }
   return digest(marks.map((a) => [a.subtype, a.rect]))
 }
-export async function staticPdf(bytes: Uint8Array, signature = false) {
+type PageRange = { start: number; end: number; total: number; characters: number }
+export async function staticPdf(bytes: Uint8Array, signature = false, range?: PageRange) {
   const load = getDocument({
     data: Uint8Array.from(bytes),
     useSystemFonts: false,
@@ -98,14 +99,22 @@ export async function staticPdf(bytes: Uint8Array, signature = false) {
   try {
     const doc = await load.promise
     ensure(doc.numPages >= 1 && doc.numPages <= 400, 'Supply a PDF of 1 to 400 pages.')
+    if (range)
+      ensure(
+        range.total === doc.numPages &&
+          range.start >= 0 &&
+          range.start < range.end &&
+          range.end <= range.total,
+        'The signed form must include every approved page in the same order.',
+      )
     const actions = await doc.getJSActions()
     ensure(
       !actions && !(await doc.getAttachments()),
       'Remove scripts or embedded files before sharing this document.',
     )
     const pages: Shape[] = []
-    let count = 0
-    for (let i = 1; i <= doc.numPages; i++) {
+    let count = range?.characters ?? 0
+    for (let i = (range?.start ?? 0) + 1; i <= (range?.end ?? doc.numPages); i++) {
       const page = await doc.getPage(i)
       const viewport = page.getViewport({ scale: 1 })
       const annotations = await page.getAnnotations()
@@ -147,6 +156,7 @@ export async function staticPdf(bytes: Uint8Array, signature = false) {
       })
       page.cleanup()
     }
+    if (range) range.characters = count
     return pages
   } catch (e) {
     if (e instanceof Problem) throw e
@@ -160,24 +170,46 @@ export function compareSigned(source: Shape[], signed: Shape[]) {
     source.length >= 60 && source.length === signed.length,
     'The signed form must include every approved page in the same order.',
   )
+  compareRange(source, signed, 0)
+}
+function compareRange(source: Shape[], signed: Shape[], start: number) {
   for (const [i, page] of source.entries()) {
     ensure(
       page.size === signed[i].size &&
         page.text === signed[i].text &&
         page.drawing === signed[i].drawing,
       'Page ' +
-        (i + 1) +
+        (start + i + 1) +
         ' differs from the approved form. Keep the original searchable PDF and add a signature annotation on page ' +
         certification.page +
         ' without flattening or reprinting.',
     )
   }
-  ensure(
-    signed[certification.page - 1].signature && !source[certification.page - 1].signature,
-    'The certification page is unchanged. Upload a copy with the officer’s visible signature on PDF page ' +
-      certification.page +
-      '.',
-  )
+  const mark = certification.page - 1 - start
+  if (mark >= 0 && mark < source.length)
+    ensure(
+      signed[mark].signature && !source[mark].signature,
+      'The certification page is unchanged. Upload a copy with the officer’s visible signature on PDF page ' +
+        certification.page +
+        '.',
+    )
+}
+export type PageProgress = { checked: number; original: number; returned: number }
+export async function compareBatch(
+  original: Uint8Array,
+  returned: Uint8Array,
+  total: number,
+  progress: PageProgress,
+) {
+  const start = progress.checked
+  const end = Math.min(total, start + 20)
+  ensure(total >= 60 && start < end, 'Check the full approved PDF.')
+  const a = { start, end, total, characters: progress.original },
+    b = { start, end, total, characters: progress.returned }
+  const approved = await staticPdf(original, true, a)
+  const signed = await staticPdf(returned, true, b)
+  compareRange(approved, signed, start)
+  return { checked: end, original: a.characters, returned: b.characters }
 }
 export async function outward(title: string, bytes: Uint8Array, body: string, main = false) {
   const ext = extension(title)

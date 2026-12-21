@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { ensure } from '../shared/errors'
 import { CHUNK, type Proof, type Ref, revKey } from '../shared/source'
 import type { Prepared } from '../shared/submission'
+import { compareBatch, type PageProgress } from './fileChecks'
 import { digest, type Journal } from './journal'
 import type { Output } from './pdf'
 import type { Transfer } from './transfer'
@@ -65,6 +66,31 @@ export function preparation(store: Journal, packet: Scope, settings: number) {
     },
     async remember(doc: Prepared) {
       await store.append('rendered-copy', output, 0, 'Rendered private copy', output, doc)
+    },
+    // Neither the starting page nor the result of a comparison comes from the client.
+    async compareNext(
+      original: Proof,
+      signed: Proof,
+      total: number,
+      approved: Uint8Array,
+      returned: Uint8Array,
+    ) {
+      const id = key(
+        'pages:' + digest([revKey(original), original.sha, revKey(signed), signed.sha, total]),
+      )
+      const prior = await store.get<PageProgress>('pdf-comparison', id)
+      const cursor = prior?.data ?? { checked: 0, original: 0, returned: 0 }
+      if (cursor.checked === total) return total
+      const next = await compareBatch(approved, returned, total, cursor)
+      await store.append(
+        'pdf-comparison',
+        id,
+        prior?.version ?? 0,
+        'Compared form pages',
+        digest([id, next.checked]),
+        next,
+      )
+      return next.checked
     },
     async compared(file: Proof) {
       const id = comparison(file)

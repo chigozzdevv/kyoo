@@ -84,7 +84,7 @@ export function CheckFiles({ p, reload }: Flow) {
   const [reason, explain] = useState('')
   const [signed, accept] = useState<Proof>()
   const [uploading, setUploading] = useState(false)
-  const [comparing, setComparing] = useState(false)
+  const [comparing, setComparing] = useState<number>()
   const [printed, print] = useState(false)
   const release = useProtect(!!(signed || checked || reason || printed))
   const { error, run, pending } = useAction()
@@ -272,9 +272,9 @@ export function CheckFiles({ p, reload }: Flow) {
           </label>
         </>
       )}
-      {comparing ? (
+      {comparing !== undefined ? (
         <span className="qa-micro" role="status">
-          Comparing {unit(out.pages, 'page')}…
+          Comparing pages · {comparing} of {out.pages}
         </span>
       ) : (
         <Feedback error={error} pending={pending} />
@@ -296,11 +296,25 @@ export function CheckFiles({ p, reload }: Flow) {
                   'Confirm the review and record a reason.',
                 )
                 if (external && signed) {
-                  setComparing(true)
+                  let checkedPages = 0
+                  setComparing(0)
                   try {
-                    await call('compareForm', { ...readPacket(p), signed: baseRef(signed) })
+                    while (checkedPages < out.pages) {
+                      const result = await call('compareForm', {
+                        ...readPacket(p),
+                        signed: baseRef(signed),
+                      })
+                      ensure(
+                        result.pages === out.pages &&
+                          result.checked > checkedPages &&
+                          result.checked <= out.pages,
+                        'Reopen the signed form to resume the comparison.',
+                      )
+                      checkedPages = result.checked
+                      setComparing(checkedPages)
+                    }
                   } finally {
-                    setComparing(false)
+                    setComparing(undefined)
                   }
                 }
                 if (sign)

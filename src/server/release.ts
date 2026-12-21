@@ -21,7 +21,7 @@ import { type Active, active, endpoint } from './context'
 import { acceptedProofs } from './coverage'
 import { run } from './database'
 import { stamp } from './decisions'
-import { compareSigned, outward, staticPdf } from './fileChecks'
+import { outward, staticPdf } from './fileChecks'
 import { confirmReceipt, deliveryFiles, officer } from './filing'
 import { digest } from './journal'
 import {
@@ -320,13 +320,17 @@ export const releaseMethods = {
         extension(signed.title) === 'pdf',
       'Select the signed PDF for the current approved form.',
     )
-    const approved = await staticPdf(original.bytesData, true)
-    const returned = await staticPdf(signed.bytesData, true)
-    ensure(approved.length === prepared.pages, 'Check the full approved PDF.')
-    compareSigned(approved, returned)
+    const stage = checkpoint(c, v.packet)
+    const checked = await stage.compareNext(
+      original.proof,
+      signed.proof,
+      prepared.pages,
+      original.bytesData,
+      signed.bytesData,
+    )
     await ensureUnchanged(c, v.packet)
-    await checkpoint(c, v.packet).compared(signed.proof)
-    return { pages: approved.length }
+    if (checked === prepared.pages) await stage.compared(signed.proof)
+    return { pages: prepared.pages, checked }
   }),
   attestPacket: endpoint(
     z.strictObject({

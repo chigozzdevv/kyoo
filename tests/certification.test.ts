@@ -1,7 +1,9 @@
 import { fill, PDFDocument, rectangle } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 import { certification } from '../src/forms/nuc'
-import { compareSigned, staticPdf } from '../src/server/fileChecks'
+import { compareBatch, compareSigned, staticPdf } from '../src/server/fileChecks'
+import { preparation } from '../src/server/preparation'
+import { database } from './db'
 
 async function pages() {
   const pdf = await PDFDocument.create()
@@ -26,6 +28,43 @@ async function square(page: number, top: number, flags = 4, empty = false) {
 }
 
 describe('external certification', () => {
+  it('resumes in order and isolates progress across users, changed files and packet revisions', async () => {
+    const source = await pages()
+    const bytes = await source.save()
+    const proof = {
+      id: 'att1',
+      kind: 'file' as const,
+      space: '12',
+      page: '44',
+      sha: 'a'.repeat(64),
+      size: bytes.length,
+      version: 1,
+    }
+    const other = { ...proof, id: 'att2', sha: 'b'.repeat(64) }
+    const store = database(),
+      packet = { id: 'test', version: 2 }
+    const state = (who = 'officer', version = 2) =>
+      preparation(store(who), { ...packet, version }, 5)
+    const advance = (stage = state(), file = other) =>
+      stage.compareNext(proof, file, 60, bytes, bytes)
+    expect(await advance()).toBe(20)
+    expect(await advance(state('elsewhere'))).toBe(20)
+    expect(await advance(state('officer', 3))).toBe(20)
+    expect(await advance(state(), { ...other, sha: 'c'.repeat(64) })).toBe(20)
+    expect(await advance()).toBe(40)
+    await expect(advance()).rejects.toThrow(/unchanged/)
+    await expect(state().requireComparison(other)).rejects.toThrow(/Compare/)
+    const progress = { checked: 40, original: 0, returned: 0 }
+    await expect(compareBatch(bytes, bytes, 61, progress)).rejects.toThrow(/every approved page/)
+    await expect(
+      compareBatch(bytes, bytes, 60, { ...progress, original: 3000000 }),
+    ).rejects.toThrow(/smaller files/)
+    const edited = await PDFDocument.load(bytes)
+    edited.getPage(48).drawText('Change', { x: 40, y: 150 })
+    const amended = await edited.save()
+    expect(Buffer.from(amended).equals(Buffer.from(bytes))).toBe(false)
+    await expect(compareBatch(bytes, amended, 60, progress)).rejects.toThrow(/Page 49/)
+  })
   it('keeps page drawings stable across loads and catches changes that leave text intact', async () => {
     const pdf = await pages()
     const bytes = await pdf.save()

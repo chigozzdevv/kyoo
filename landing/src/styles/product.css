@@ -1,0 +1,5 @@
+@import "../../../src/ui/kyoo.css";
+@import "../../../src/ui/extra.css";
+
+.kyoo-product button:not(:disabled) { cursor: pointer; }
+.kyoo-product button:disabled { cursor: default; }

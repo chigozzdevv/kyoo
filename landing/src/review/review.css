@@ -1,0 +1,110 @@
+main > #review > .wrap {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--gutter);
+  align-content: center;
+  align-items: center;
+}
+.review-intro { grid-column: span 5; }
+.review-intro h2 { max-width: 11ch; text-wrap: balance; }
+.review-intro p { max-width: 33ch; margin-top: 20px; color: var(--p-muted); }
+
+/* Keep the same layout as Kyoo's checklist, without the host application's navigation. */
+#review-demo {
+  grid-column: 6 / -1;
+  box-shadow: 0 20px 48px -24px #173d2e2b;
+}
+#review-demo .review-screen {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(18px, 2.7svh, 28px);
+  padding: clamp(16px, 4.8cqi, 38px);
+  min-height: clamp(540px, 67svh, 652px);
+}
+#review-demo .review-title {
+  font-size: clamp(21px, 4cqi, 27px);
+  font-weight: 630;
+  line-height: 1.2;
+  letter-spacing: -.035em;
+}
+#review-demo h4 {
+  font: 590 clamp(15px, 3cqi, 17px)/1.35 var(--qa-sans);
+  letter-spacing: -.02em;
+  margin: 0;
+}
+#review-demo :is(.qa-matrix .qa-tableline, .qa-status, .qa-note) { font-size: 15px; }
+#review-demo .qa-matrix .qa-tableline:first-child { font-size: 14px; }
+#review-demo .qa-matrix .qa-status {
+  display: flex;
+  align-items: center;
+  padding: 12px;
+  min-height: 46px;
+}
+#review-demo .qa-status svg { margin-top: 0; }
+#review-demo .qa-courserow {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  column-gap: 16px;
+}
+#review-demo .qa-courserow > svg { color: var(--qa-icon); }
+#review-demo .qa-em { font-size: 16px; }
+#review-demo .qa-micro { font-size: 14px; }
+#review-demo .qa-action, #review-demo .qa-back { min-height: 44px; font-size: 15px; }
+#review-demo .qa-back { align-self: start; }
+#review-demo :focus-visible { outline: 2px solid var(--qa-active); outline-offset: 2px; }
+#review-demo .qa-comparison .qa-tableline,
+#review-demo .qa-comparison .qa-tableline .qa-em { font-size: 15px; }
+
+#review-request .qa-hint { margin-top: 6px; }
+#review-request .qa-cardrow { cursor: pointer; }
+#review-request .qa-cardrow:hover { background: var(--qa-side); }
+#review-request input { flex: none; width: 18px; height: 18px; accent-color: var(--qa-action); }
+#review-request .qa-preview { display: grid; gap: 4px; }
+#review-request [role="status"] { color: var(--qa-active); }
+
+@media (min-width: 1024px) and (max-height: 800px) {
+  #review-demo .review-screen { padding: 24px; gap: 16px; }
+  #review-demo .qa-matrix .qa-status { padding-block: 9px; min-height: 40px; }
+  #review-demo .qa-courserow { min-height: 56px; padding-block: 8px; }
+  #review-demo .qa-comparison .qa-tableline { padding-block: 10px; }
+}
+@media (max-width: 1023px) {
+  main > #review > .wrap { grid-template-columns: 1fr; gap: 32px; }
+  #review-demo, .review-intro { grid-column: 1; }
+  .review-intro h2 { max-width: none; }
+  .review-intro p { margin-top: 14px; max-width: 54ch; }
+}
+@media (max-width: 639px) {
+  main > #review > .wrap { gap: 24px; }
+  .review-intro p { font-size: 16px; }
+}
+@container qa (max-width: 500px) {
+  #review-demo .review-screen { gap: 16px; min-height: 0; }
+  #review-demo .qa-matrix .qa-tableline {
+    grid-template-columns: .78fr 1fr 1.1fr;
+    font-size: 13px;
+  }
+  #review-demo .qa-matrix .qa-tableline:first-child,
+  #review-demo .qa-matrix .qa-status { font-size: 13px; }
+  #review-demo .qa-matrix .qa-status { padding: 8px 5px; gap: 4px; min-height: 42px; }
+  #review-demo .qa-courserow { gap: 7px; }
+  #review-demo .qa-course { gap: 8px; }
+  #review-demo :is(.qa-status, .qa-micro) { font-size: 13px; }
+  #review-demo :is(.qa-em, .qa-note) { font-size: 14px; }
+  #review-demo .qa-comparison .qa-tableline { grid-template-columns: .69fr 1fr 1fr; }
+  #review-demo .qa-comparison .qa-tableline,
+  #review-demo .qa-comparison .qa-tableline .qa-em { font-size: 13px; }
+  #review-demo .qa-footer { gap: 10px; }
+}
+@container qa (max-width: 360px) {
+  #review-demo .qa-matrix .qa-status svg,
+  #review-demo .qa-courserow .qa-sheet { display: none; }
+  #review-demo .qa-matrix .qa-tableline { grid-template-columns: .8fr 1fr 1.1fr; }
+  #review-demo .qa-footer .qa-action { width: 100%; }
+  #review-demo .qa-footer .qa-hint { display: none; }
+  #review-demo .qa-comparison .qa-tableline { grid-template-columns: .71fr 1fr 1fr; gap: 4px; }
+  #review-demo .qa-file-tile { padding: 12px; gap: 8px; }
+}
+@container qa (max-width: 335px) {
+  #review-demo .qa-matrix .qa-tableline { grid-template-columns: .96fr 1fr 1fr; }
+  #review-demo .qa-matrix [role="columnheader"] { text-wrap: balance; }
+}

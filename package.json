@@ -6,6 +6,9 @@
     "node": ">=24.22.1 <25"
   },
   "scripts": {
+    "dev:landing": "vite landing",
+    "build:landing": "tsc --noEmit -p landing && vite build landing",
+    "preview:landing": "vite preview landing",
     "configure": "node scripts/configure.mjs",
     "prebuild": "npm run configure",
     "build": "npm run typecheck && npm run build:ui && npm run build:server",

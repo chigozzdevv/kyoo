@@ -60,6 +60,7 @@ The two accounts continued the same private exercise. The contributor supplied a
 | Check the review PDF | The file downloaded from Kyoo had 107 pages. Text, page sizes and drawing operations matched the separately rendered form on every page. Page 60 retained the original edition’s page number. The last continuation sheet accounted for graduates without employer reports. |
 | Review the delivery list | All 39 files passed the live checks. The single prospectus covered seven questions. The other attachments were 30 papers, five calendars, the curriculum and the teaching timetable. The working CSV, personnel files and inspection-only evidence were excluded. |
 | Test the signature gate | The reviewer approved the package for sign-off. With no signed copy, confirmation was blocked and the approval remained intact. |
+| Recheck after deployment | In development release 5.28.0, the officer’s direct download matched the preview download byte for byte. Confirmation stayed hidden until upload. The contributor opened the exact sign-off URL and saw only the access message and a route to Requests. All eight related requests showed Approved and none remained open. Switching back to the officer restored access. |
 
 ## Earlier exam-only PDF exercise
 

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Privacy policy · Kyoo</title>
+  <meta name="description" content="How Kyoo handles accreditation records and participant information in Confluence, Jira and Atlassian Forge.">
+  <style>
+    :root { color-scheme: light; color: #153a2c; background: #fcfcf8; font: 17px/1.6 system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body { width: min(100% - 44px, 720px); margin: 0 auto; }
+    header, footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .8rem; padding: 1.4rem 0; }
+    header { border-bottom: 1px solid #d8e2d9; }
+    strong { font-size: 1.4rem; letter-spacing: -.05em; display: inline-flex; gap: .42em; align-items: center; }
+    header a { font-size: .9rem; font-weight: 600; background: #d6f69b; border-radius: 2em; padding: .5rem 1.1rem; text-decoration: none; }
+    a { color: #105338; text-underline-offset: .17em; }
+    a:hover { text-decoration: underline; }
+    a:focus-visible { outline: 3px solid #287751; outline-offset: 4px; }
+    h1, h2 { text-wrap: balance; margin: 0; }
+    h1 { font: normal clamp(2.45rem, 8vw, 4.1rem)/1.05 Georgia, serif; letter-spacing: -.048em; margin-top: clamp(2.5rem, 6vw, 4rem); }
+    h2 { font-size: 1.23rem; letter-spacing: -.025em; margin-top: 2.1rem; line-height: 1.3; }
+    p { color: #324b41; margin: .65rem 0 1rem; }
+    time, footer { font-size: .89rem; color: #546860; }
+    time { display: block; margin: .85rem 0 1.6rem; }
+    footer { margin: 3rem 0 1rem; border-top: 1px solid #d8e2d9; }
+    @media print { header a, footer a { display: none; } h2 { break-after: avoid; } }
+  </style>
+</head>
+<body id="top">
+  <header>
+    <strong><svg width="28" height="28" aria-hidden="true" viewBox="0 0 34 34" fill="currentColor"><path d="M2 10 17 2l15 8v2L17 6 2 12zm1 4 14-5.5L31 14v2L17 13 3 16zm1 4 4-.85v10.2L4 26zm7-1.45 4-.9V30l-4-1.62zm8-.9 4 .9v11.83L19 30zm7 1.5 4 .85v8l-4 1.35Z"/></svg>Kyoo</strong>
+    <a href="mailto:kyoo@muwa.io">Contact support</a>
+  </header>
+  <main>
+    <h1>Privacy policy</h1>
+    <time datetime="2026-12-21">Effective 21 December 2026</time>
+    <p>Kyoo helps universities manage accreditation reviews in Confluence and Jira. Your institution chooses the records to include, the people who can take part and the retention policy for the review.</p>
+    <h2>Information Kyoo uses</h2>
+    <p>Kyoo uses Atlassian account identifiers, display names, local names, job titles and roles to control access, route requests and record who made each decision.</p>
+    <p>Review records can include programme details, timetables, documents, extracted text, citations, comments, assignments, form answers, signed submissions, receipts and inspection findings. Files may contain information about staff or students. Include only what the review requires.</p>
+    <h2>How the app works</h2>
+    <p>Kyoo searches configured Confluence spaces and uses Teamwork Graph links to locate relevant records. It checks access to protected sources. It can save files to Confluence and create or update Jira work items for contributors. If configured, it can read linked records from Jira Service Management Assets.</p>
+    <p>Kyoo uses these records to compare evidence with requirements, track revisions, prepare submissions, monitor changes and schedule follow-up work. Your institution decides when and where to send a package. Installing Kyoo does not submit records to an accreditor.</p>
+    <h2>Storage and access</h2>
+    <p>Kyoo runs on Atlassian Forge. Each installation has its own Forge SQL storage for settings, source references, extracted information, decisions and review history. Original pages, uploaded files and work items remain in your institution’s Atlassian products. Installing Kyoo on another site does not give that site access to your review.</p>
+    <p>Kyoo roles and source permissions determine what participants can see in the app. Confluence and Jira permissions also govern access within those products. Your institution manages copies downloaded or shared outside Kyoo.</p>
+    <h2>Optional AI assistance</h2>
+    <p>AI assistance starts off. If an administrator enables it, an authorised user can ask Kyoo to send selected text and instructions to a Claude model through Atlassian’s Forge LLMs API. The model can suggest checks or draft answers. Reviewers check the source before approval. Keep personal information out of AI requests.</p>
+    <h2>Retention and removal</h2>
+    <p>Temporary upload parts expire after an hour. Background records expire after 2 to 90 days depending on their purpose. Scheduled jobs clear expired entries. The institution manages the retention and disposal of academic records. Reaching a review date does not automatically delete them.</p>
+    <p>After an uninstall, Atlassian applies its <a href="https://developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/">Forge storage retention rules</a>. Your institution must manage any remaining Confluence, Jira and exported copies separately.</p>
+    <h2>Support and privacy requests</h2>
+    <p>For access, correction or deletion of an institutional record, contact your review owner or site administrator. For help with Kyoo or to report a privacy concern, email <a href="mailto:kyoo@muwa.io">kyoo@muwa.io</a>. We use your contact details and message to investigate and respond. Leave out passwords, API tokens and student or staff files.</p>
+    <p>Google Firebase Hosting serves this public page and processes web requests to deliver it. This page has no analytics scripts and cannot access your Atlassian records.</p>
+  </main>
+  <footer><span>© 2026 Kyoo</span><a href="#top">Back to top</a></footer>
+</body>
+</html>

@@ -3,6 +3,7 @@ import { abetChecks } from '../forms/abetChecks'
 import { calculated, validateAnswer } from '../forms/calculate'
 import { factCheck, suggestValues, verifyExcerpt } from '../forms/citations'
 import { nucChecks } from '../forms/nucChecks'
+import { readReturn } from '../forms/returns'
 import {
   type Answer,
   answerInput,
@@ -18,7 +19,7 @@ import { key } from '../shared/access'
 import { lookup } from '../shared/directory'
 import { ensure, permit } from '../shared/errors'
 import { distinct } from '../shared/review'
-import { type Proof, revKey } from '../shared/source'
+import { extension, type Proof, revKey } from '../shared/source'
 import type { Entry, Sourcing } from '../shared/submission'
 import { answerId, answerSet, commitAnswer, getField, matchSubject } from './answerStore'
 import { assist } from './assist'
@@ -115,6 +116,58 @@ function parseTable(f: Question, raw: string) {
   return result
 }
 export const answerMethods = {
+  previewReturn: endpoint(z.strictObject({ ...read, source }), async (ctx, p) => {
+    const c = active(ctx, 'lead', 'reviewer')
+    const { packet, info, saved, docs, t } = await claim(c, p)
+    writable(info)
+    ensure(t?.code === 'NUC/SSF/UG', 'Use a mapped NUC undergraduate form.')
+    const d = answerSource(docs, p.source)
+    ensure(
+      d.scope === 'extra' && d.proof.kind === 'file' && d.proof.size <= 2_000_000,
+      'Choose an approved supporting CSV up to 2 MB.',
+    )
+    const file = await readSource(c, d.proof)
+    ensure(
+      file.proof.sha === d.proof.sha &&
+        extension(file.title) === 'csv' &&
+        !file.document.issue &&
+        file.document.parts.length === 1,
+      'Use the approved, readable CSV version.',
+    )
+    const candidates = await readReturn(
+      t,
+      { institution: info.institution, name: saved.data.name, cycle: saved.data.plan.cycle },
+      p.source,
+      file.document.parts[0],
+      answersOf(info),
+    )
+    const items = candidates.filter(({ field: f }) => {
+      const prior = info.entries[f.id]
+      if (!prior) return true
+      // Only compare drafts wholly sourced from this return and visible to this actor.
+      return (
+        !prior.approved &&
+        c.roles.includes('reviewer') &&
+        (!c.cfg.separate || prior.by !== c.actor) &&
+        prior.links.length === 1 &&
+        prior.links[0] === p.source
+      )
+    })
+    const { entries } = await answerSet(
+      c.store,
+      packet,
+      items.map((i) => i.field.id),
+    )
+    const rows = items.flatMap(({ field: f, answer }) => {
+      const prior = entries[f.id]
+      if (prior && (prior.ai || digest(prior.answer) !== digest(answer))) return []
+      matchSubject(f, answer, info, saved.data)
+      return [{ id: f.id, answer, review: !!prior }]
+    })
+    await verifyCurrent(c, [d.proof])
+    await ensureUnchanged(c, packet)
+    return { rows, skipped: candidates.length - rows.length }
+  }),
   blankQuestionnaire: endpoint(z.strictObject({ ...read, sheet: key }), async (ctx, p) => {
     const c = reviewer(ctx)
     const { t, info } = await claim(c, p, true)

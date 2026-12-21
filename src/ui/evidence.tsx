@@ -20,7 +20,7 @@ import {
   distinct,
   hasReviewFinding,
   isAccepted,
-  isGap,
+  isItemGap,
   type PresentedCandidate,
   type PresentedCheck,
   type PresentedItem,
@@ -71,7 +71,7 @@ export function ItemStatus({ item: i }: { item: PresentedItem }) {
       tone={
         isAccepted(i.status)
           ? 'ok'
-          : isGap(i.status)
+          : isItemGap(i)
             ? 'issue'
             : i.status === 'Requested'
               ? 'dim'
@@ -165,7 +165,7 @@ export function FileRows({
   )
 }
 function TermStatus({ items }: { items: PresentedItem[] }) {
-  const missing = items.filter((i) => isGap(i.status)).length
+  const missing = items.filter(isItemGap).length
   const sent = items.filter((i) => i.status === 'Received').length
   const outstanding = items.filter((i) => i.status === 'Requested').length
   const n = items.filter((i) => isAccepted(i.status)).length
@@ -187,7 +187,7 @@ function ExamMatrix({ c, base }: Context) {
   const terms = distinct(exams.map((i) => i.course?.semester || ''))
   const rest = c.items.filter((i) => !i.course)
   const periods = distinct(exams.map((i) => i.period))
-  const gaps = exams.filter((i) => isGap(i.status) || i.status === 'Received')
+  const gaps = exams.filter((i) => isItemGap(i) || i.status === 'Received')
   return (
     <>
       {exams.length > 0 && (
@@ -446,11 +446,11 @@ function Semester(props: Context & { period: string }) {
   const { c, base, period } = props
   const items = c.items
     .filter((i) => i.period === period)
-    .sort((a, b) => Number(isGap(b.status)) - Number(isGap(a.status)))
+    .sort((a, b) => Number(isItemGap(b)) - Number(isItemGap(a)))
   const [show, inspect] = useState(false)
   const papers = batchRows(props.c, period)
   const sources = distinct(items.flatMap((i) => (i.basis ? [revKey(i.basis)] : [])))
-  const n = items.filter((i) => isGap(i.status)).length
+  const n = items.filter(isItemGap).length
   const index = distinct(c.items.filter((i) => i.course).map((i) => i.period)).indexOf(period)
   return (
     <ReviewPage>

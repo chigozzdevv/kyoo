@@ -296,6 +296,10 @@ export const isGap = (s: Checkpoint) =>
     'Access needed',
     'Returned',
   ].includes(s)
+// An unresolved exam candidate cannot cover a scheduled sitting. Other records
+// routinely require a manual check even when the requested evidence is present.
+export const isItemGap = ({ kind, status }: Pick<PresentedItem, 'kind' | 'status'>) =>
+  isGap(status) || (kind === 'exam' && status === 'Needs checking')
 export const tickFor = (s: Checkpoint) =>
   isAccepted(s)
     ? 'green'

@@ -9,7 +9,7 @@ import {
   type Expected,
   isAccepted,
   isActive,
-  isGap,
+  isItemGap,
   type PresentedCandidate,
   type PresentedCheck,
   type PresentedItem,
@@ -336,7 +336,7 @@ export function card(row: Revision<Review>, checks: PresentedCheck[], can: Acces
     waiting: checks.filter((c) => c.pending || ['Needs checking', 'For review'].includes(c.status))
       .length,
     gaps: checks.reduce(
-      (n, c) => n + (c.status === 'Exempt' ? 0 : c.items.filter((i) => isGap(i.status)).length),
+      (n, c) => n + (c.status === 'Exempt' ? 0 : c.items.filter(isItemGap).length),
       0,
     ),
     target: r.plan.target,

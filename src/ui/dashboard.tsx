@@ -22,6 +22,7 @@ import {
   description,
   inHistory,
   isGap,
+  isItemGap,
   type PresentedCheck,
   type PreviewScan,
   plannedTarget,
@@ -628,6 +629,7 @@ function group(c: PresentedCheck) {
   if (['Approved', 'Exempt'].includes(c.status)) return 'Approved'
   if (
     c.status === 'Received' ||
+    (c.status === 'Needs checking' && c.items.some(isItemGap)) ||
     (isGap(c.status) && c.status !== 'Returned') ||
     c.status === 'Not checked'
   )
@@ -764,7 +766,7 @@ export function Summary({
                         : c.rule.method === 'curriculum'
                           ? BookMarked
                           : BookOpen
-                const gaps = c.items.filter((i) => isGap(i.status)).length
+                const gaps = c.items.filter(isItemGap).length
                 return (
                   <Card
                     key={c.id}

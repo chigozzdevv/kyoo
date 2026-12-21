@@ -27,6 +27,7 @@ import { type DirectoryRow, details, type Offering } from '../src/shared/directo
 import {
   batchRows,
   type Expected,
+  isItemGap,
   pickDecision,
   type Review,
   reviewTarget,
@@ -272,6 +273,26 @@ describe('Verified paper matching', () => {
     }
     expect(coverage(r, can, p)[0].items[0].options).toHaveLength(2)
     expect(coverage(r, can, p)[0].approved).toBeUndefined()
+  })
+  it('counts a duplicate alongside a wrong session even when other records cite the course', () => {
+    const { r, p, rows } = papers()
+    const slot = rows[0]
+    const mention = [slot.code, slot.session, slot.semester + ' semester', 'Assessment'].join(' ')
+    matchSource(r, source(91, 'Marked scripts.pdf', mention), { via: 'Teamwork Graph' })
+    const [check] = coverage(r, can, p)
+    const gaps = check.items.filter(isItemGap)
+    expect(gaps.map((i) => i.status)).toEqual(['Needs checking', 'Wrong file'])
+    expect(gaps[0].options.some((o) => o.duplicateOf)).toBe(true)
+    expect(batchRows(check)).toHaveLength(28)
+    const summary = card(
+      { id: 'rev', by: owner, action: 'review', at: 2, data: r, version: 1 },
+      [check],
+      can,
+    )
+    expect(summary.gaps).toBe(2)
+    expect(isItemGap({ kind: 'record', status: 'Needs checking' })).toBe(false)
+    matchSource(r, source(92, filename(slot), body(slot)), { via: 'Department' })
+    expect(coverage(r, can, p)[0].items.filter(isItemGap)).toHaveLength(1)
   })
   it('parses compact PDF headers without discarding competing codes or term conflicts', () => {
     const { rows, p } = schedule()

@@ -73,7 +73,8 @@ export function endpoint<S extends z.ZodType, T>(
       )
       return { ok: true, data }
     } catch (e) {
-      if (e instanceof Problem) return { ok: false, code: e.code, message: e.message }
+      if (e instanceof Problem)
+        return { ok: false, code: e.code, message: e.message, retryAfterMs: e.retryAfterMs }
       console.error('Kyoo resolver failed', e instanceof Error ? e.name : 'Unknown')
       return {
         ok: false,

@@ -9,19 +9,30 @@ import {
   useState,
 } from 'react'
 import type { Methods } from '../index'
+import { transferDelay } from '../integrations/recovery'
 import type { Auth } from '../shared/access'
 import { Problem } from '../shared/errors'
 export type Input<K extends keyof Methods> = Parameters<Methods[K]>[0]['payload']
 type Result<K extends keyof Methods> = Awaited<ReturnType<Methods[K]>>
 export type Output<K extends keyof Methods> = Extract<Result<K>, { ok: true }>['data']
 export async function call<K extends keyof Methods>(name: K, body: Input<K>): Promise<Output<K>> {
-  const response = await invoke<Input<K>, Result<K>>(name, body).catch(() => {
-    throw new Problem(
-      'Connection interrupted. Refresh and check whether the action completed before retrying.',
-      'unknown',
-    )
-  })
-  const r = ('body' in response ? response.body : response) as Result<K>
+  const send = async () => {
+    const response = await invoke<Input<K>, Result<K>>(name, body).catch(() => {
+      throw new Problem(
+        'Connection interrupted. Refresh and check whether the action completed before retrying.',
+        'unknown',
+      )
+    })
+    return ('body' in response ? response.body : response) as Result<K>
+  }
+  let r = await send()
+  if (!r.ok) {
+    const wait = transferDelay(name, r.code, r.retryAfterMs)
+    if (wait) {
+      await new Promise((resolve) => setTimeout(resolve, wait))
+      r = await send()
+    }
+  }
   if (!r.ok) throw new Problem(r.message, r.code)
   return r.data as Output<K>
 }

@@ -46,6 +46,7 @@ export async function response(
             : `${service} is busy. Please retry shortly.`
           : `Check ${service} before retrying. The write could not be confirmed.`,
         read ? 'retry' : 'unknown',
+        read && r.status === 429 && Number.isFinite(wait) ? Math.ceil(wait) : undefined,
       )
     }
     throw new Problem(

@@ -1,9 +1,27 @@
 import { expect, it } from 'vitest'
-import { readDelay, wikiStep } from '../src/integrations/recovery'
+import { readDelay, transferDelay, wikiStep } from '../src/integrations/recovery'
 import { ddl, digest, Journal } from '../src/server/journal'
 import { once } from '../src/server/operations'
 import { Problem } from '../src/shared/errors'
 import { database, sqliteQuery } from './db'
+
+it('only resumes bounded, explicitly throttled file operations', () => {
+  for (const name of ['filePart', 'upload', 'authorisedFiles', 'compareForm']) {
+    expect(transferDelay(name, 'retry', readDelay('12', 0))).toBe(12000)
+    for (const code of ['unknown', 'invalid', 'access', 'changed'])
+      expect(transferDelay(name, code, 12000)).toBeUndefined()
+    for (const ms of [undefined, -1, 0, Infinity, 30001])
+      expect(transferDelay(name, 'retry', ms)).toBeUndefined()
+  }
+  for (const name of [
+    'attestPacket',
+    'responseFile',
+    'reviseCalendar',
+    'approvePacket',
+    'configure',
+  ])
+    expect(transferDelay(name, 'retry', 12000)).toBeUndefined()
+})
 
 it('recovers only a timed-out create-only attachment with the same parent, token and bytes', async () => {
   const sql = sqliteQuery(ddl)

@@ -8,6 +8,7 @@ export class Problem extends Error {
       | 'retry'
       | 'unavailable'
       | 'unknown' = 'invalid',
+    readonly retryAfterMs?: number,
   ) {
     super(message)
   }
@@ -23,6 +24,7 @@ export function permit(test: unknown): asserts test {
   )
 }
 export type Result<T> =
-  { ok: true; data: T } | { ok: false; message: string; code: Problem['code'] }
+  | { ok: true; data: T }
+  | { ok: false; message: string; code: Problem['code']; retryAfterMs?: number }
 export const changed =
   'This record changed. Refresh it and review the new version before continuing.'

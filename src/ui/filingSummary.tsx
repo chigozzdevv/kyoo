@@ -24,6 +24,7 @@ import {
   type Flow,
   formRoute,
   Group,
+  readPacket,
   SourceNote,
   Trail,
 } from './packet'
@@ -145,6 +146,7 @@ export function DocumentList({ p }: { p: PacketInfo }) {
 export function FilingSummary({ p, reload }: Flow) {
   const { auth, go, notify } = useDesk()
   const { error, run, pending } = useAction()
+  const [step, setStep] = useState('')
   const reviewer = auth.roles.includes('reviewer')
   const author = reviewer || auth.roles.includes('lead')
   const officer = p.guide?.officer === auth.actor.id && auth.roles.includes('officer')
@@ -211,7 +213,14 @@ export function FilingSummary({ p, reload }: Flow) {
           disabled={pending}
           onClick={() =>
             void run(async () => {
-              await call('prepareDocument', editPacket(p))
+              try {
+                setStep('Preparing PDF…')
+                await call('renderDocument', readPacket(p))
+                setStep('Verifying the saved copy and sources…')
+                await call('prepareDocument', editPacket(p))
+              } finally {
+                setStep('')
+              }
               reload()
               notify('Review PDF saved in restricted Confluence.')
             })
@@ -329,7 +338,13 @@ export function FilingSummary({ p, reload }: Flow) {
       </Group>
       <Internal p={p} />
       {p.hidden > 0 && <Btn to={evidence}>Check access and replacements</Btn>}
-      <Feedback error={error} pending={pending} />
+      {pending && step ? (
+        <span className="qa-micro" role="status">
+          {step}
+        </span>
+      ) : (
+        <Feedback error={error} pending={pending} />
+      )}
       <Footer>
         {!editable(p) && reviewer ? (
           <Btn className="qa-subtle" to={base + '/reopen'}>

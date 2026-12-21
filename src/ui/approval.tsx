@@ -83,6 +83,7 @@ export function CheckFiles({ p, reload }: Flow) {
   const [checked, tick] = useState(false)
   const [reason, explain] = useState('')
   const [signed, accept] = useState<Proof>()
+  const [comparing, setComparing] = useState(false)
   const [printed, print] = useState(false)
   const release = useProtect(!!(signed || checked || reason || printed))
   const { error, run, pending } = useAction()
@@ -249,7 +250,13 @@ export function CheckFiles({ p, reload }: Flow) {
           </label>
         </>
       )}
-      <Feedback error={error} pending={pending} />
+      {comparing ? (
+        <span className="qa-micro" role="status">
+          Comparing {unit(out.pages, 'page')}…
+        </span>
+      ) : (
+        <Feedback error={error} pending={pending} />
+      )}
       <Footer>
         <Btn to={here + '/submission'} className="qa-subtle">
           {locked || !permitted ? 'Done' : 'Cancel'}
@@ -266,6 +273,14 @@ export function CheckFiles({ p, reload }: Flow) {
                   checked && reason.trim().length >= 4,
                   'Confirm the review and record a reason.',
                 )
+                if (external && signed) {
+                  setComparing(true)
+                  try {
+                    await call('compareForm', { ...readPacket(p), signed: baseRef(signed) })
+                  } finally {
+                    setComparing(false)
+                  }
+                }
                 if (sign)
                   await call('attestPacket', {
                     ...editPacket(p),

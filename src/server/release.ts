@@ -25,11 +25,16 @@ import {
   stable,
   writable,
 } from './packets'
+import { preparation } from './preparation'
 import { evidenceIndex, filename, makeOutput, persistOutput } from './prepare'
 import { detail, modify, reviewer } from './reviews'
 
 const read = { id: key, version: z.number().int().positive() }
 type Loaded = Awaited<ReturnType<typeof claim>>
+function checkpoint(c: Active, packet: Loaded['packet']) {
+  permit(c.config)
+  return preparation(c.store, packet, c.config.version)
+}
 async function manifest(c: Active, { docs, t, info, row }: Loaded) {
   const { guide, prepared } = info
   ensure(guide && prepared, 'Prepare the PDF and confirm the filing instructions.')
@@ -143,21 +148,34 @@ export const releaseMethods = {
     return saved
   }),
 
+  renderDocument: endpoint(z.strictObject(read), async (ctx, p) => {
+    const c = active(ctx, 'reviewer', 'lead')
+    const v = await claim(c, p)
+    writable(v.info)
+    const stage = checkpoint(c, v.packet)
+    if (v.info.prepared || (await stage.rendered())) return { saved: true }
+    // Neither output nor its location is returned to the browser. Check all
+    // inputs before writing and again in the invocation that advances the packet.
+    const [out] = await Promise.all([
+      makeOutput(c, v.packet, v.row, v.t),
+      stable(c, v.row, v.info, false),
+    ])
+    const document = await persistOutput(c, v.packet, v.row, out, v.t)
+    await stage.remember(document)
+    return { saved: true }
+  }),
   prepareDocument: endpoint(z.strictObject(packetInput), async (ctx, p) => {
     const c = active(ctx, 'reviewer', 'lead')
     const v = await claim(c, p)
     writable(v.info)
-    if (v.info.prepared) {
-      await stable(c, v.row, v.info)
-      return { id: p.id, version: p.version }
-    }
-    await stable(c, v.row, v.info, false)
-    const out = await makeOutput(c, v.packet, v.row, v.t)
-    v.info.prepared = await persistOutput(c, v.packet, v.row, out, v.t)
-    await verifyCurrent(
-      c,
-      v.docs.map((d) => d.proof),
-    )
+    const existing = v.info.prepared
+    const document = existing ?? (await checkpoint(c, v.packet).rendered())
+    ensure(document, 'Refresh the submission and prepare the PDF again.', 'changed')
+    const home = await checkHome(c.cfg, c.actor)
+    ensure(document.proof.page === home.id, 'Check the restricted storage page.')
+    v.info.prepared = document
+    await stable(c, v.row, v.info)
+    if (existing) return { id: p.id, version: p.version }
     return savePacket(c, v.packet, 'Prepared review PDF', p.op)
   }),
   saveInstructions: endpoint(z.strictObject({ ...packetInput, guide: handoff }), async (ctx, p) => {
@@ -252,6 +270,39 @@ export const releaseMethods = {
       return savePacket(c, v.packet, 'Approved submission package', p.op)
     },
   ),
+  compareForm: endpoint(z.strictObject({ ...read, signed: ref }), async (ctx, p) => {
+    const c = active(ctx, 'officer')
+    const v = await claim(c, p)
+    roleOfficer(c, v)
+    ready(v)
+    const prepared = v.info.prepared
+    ensure(
+      !v.info.sign && prepared?.kind === 'form' && p.signed.kind === 'file',
+      'Select an unsigned approval and upload the signed form.',
+    )
+    const home = await checkHome(c.cfg, c.actor)
+    ensure(
+      p.signed.page === home.id && prepared.proof.page === home.id,
+      'Keep both forms on the restricted storage page.',
+    )
+    const [original, signed] = await Promise.all([
+      rawSource(c, prepared.proof),
+      rawSource(c, p.signed),
+    ])
+    ensure(
+      original.proof.sha === prepared.proof.sha &&
+        signed.proof.sha !== original.proof.sha &&
+        extension(signed.title) === 'pdf',
+      'Select the signed PDF for the current approved form.',
+    )
+    const approved = await staticPdf(original.bytesData, true)
+    const returned = await staticPdf(signed.bytesData, true)
+    ensure(approved.length === prepared.pages, 'Check the full approved PDF.')
+    compareSigned(approved, returned)
+    await ensureUnchanged(c, v.packet)
+    await checkpoint(c, v.packet).compared(signed.proof)
+    return { pages: approved.length }
+  }),
   attestPacket: endpoint(
     z.strictObject({
       ...packetInput,
@@ -273,24 +324,12 @@ export const releaseMethods = {
       const prepared = v.info.prepared
       ensure(prepared?.pages === p.pages, 'Compare every page of the current copy.')
       ensure(!guide.copies || p.printed, 'Confirm the required number of printed copies.')
-      await stable(c, v.row, v.info)
       let proof: Proof | undefined
       if (prepared.kind === 'form') {
         ensure(p.signed?.kind === 'file', 'Upload the externally signed PDF first.')
         const home = await checkHome(c.cfg, c.actor)
         ensure(p.signed.page === home.id, 'Keep the signed PDF on the restricted storage page.')
-        const [original, signed] = await Promise.all([
-          rawSource(c, prepared.proof),
-          rawSource(c, p.signed),
-        ])
-        ensure(
-          signed.proof.sha !== original.proof.sha && extension(signed.title) === 'pdf',
-          'Select the signed PDF, not the original.',
-        )
-        const approved = await staticPdf(original.bytesData, true)
-        const returned = await staticPdf(signed.bytesData, true)
-        compareSigned(approved, returned)
-        proof = signed.proof
+        proof = await checkpoint(c, v.packet).requireComparison(p.signed)
       } else
         ensure(
           !p.signed,
@@ -303,7 +342,7 @@ export const releaseMethods = {
         proof,
         compared: p.pages,
       }
-      await verifyCurrent(c, [...v.docs.map((d) => d.proof), ...linkedFiles(v.info)])
+      await stable(c, v.row, v.info)
       return savePacket(
         c,
         v.packet,

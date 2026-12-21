@@ -18,7 +18,7 @@ import { courseMap } from './credits'
 import { currentRules } from './expectations'
 import type { Revision } from './journal'
 import { undergraduate } from './nucOutput'
-import { ensureUnchanged, stable } from './packets'
+import { ensureUnchanged } from './packets'
 import { type Output, Paper } from './pdf'
 import { Sheets } from './sheets'
 
@@ -153,7 +153,6 @@ export async function persistOutput(
   t?: Template,
 ): Promise<Prepared> {
   await ensureUnchanged(c, packet)
-  await stable(c, row, packet.data, false)
   const p = packet.data
   const title = t?.code.replaceAll('/', '-') ?? 'Evidence-index'
   const name =

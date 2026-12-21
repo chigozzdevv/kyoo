@@ -3,7 +3,7 @@ import api, { route } from '@forge/api'
 import type { Active } from '../server/context'
 import { once } from '../server/operations'
 import { adfText, extract, storageText } from '../server/text'
-import { newestRefs, verifyListing } from '../server/versions'
+import { listingIds, newestRefs, verifyListing } from '../server/versions'
 import type { Page } from '../shared/access'
 import { ensure, Problem, permit } from '../shared/errors'
 import {
@@ -85,7 +85,10 @@ export async function approvedPage(c: Active, id: string) {
   return p
 }
 export async function attachments(c: Active, id: string, after?: string, name?: string) {
-  const p = await approvedPage(c, id)
+  return pageAttachments(await approvedPage(c, id), after, name)
+}
+async function pageAttachments(p: Page, after?: string, name?: string) {
+  const id = p.id
   const params = new URLSearchParams({ limit: '100', status: 'current' })
   if (after) params.set('cursor', after)
   if (name) params.set('filename', name)
@@ -135,7 +138,11 @@ export async function current(c: Active, r: Ref): Promise<RecordInfo> {
   permit(a.id === r.id)
   return attachment(a, p)
 }
-export async function present(c: Active, refs: Ref[], direct = false) {
+export async function present(
+  c: Active,
+  refs: Ref[],
+  direct: boolean | ReadonlySet<string> = false,
+) {
   const byResource = newestRefs(refs)
   const available = new Map<string, RecordInfo>()
   const buckets = new Map<string, Ref[]>()
@@ -158,11 +165,11 @@ export async function present(c: Active, refs: Ref[], direct = false) {
       const root = pageRecord(p)
       available.set(refKey(root.ref), root)
       const files = rows.filter((r) => r.kind === 'file')
-      const wanted = new Set(files.map((r) => r.id))
+      const wanted = listingIds(files, direct)
       let after: string | undefined
       try {
-        for (let i = 0; !direct && i < 10 && wanted.size; i++) {
-          const result = await attachments(c, p.id, after)
+        for (let i = 0; i < 10 && wanted.size; i++) {
+          const result = await pageAttachments(p, after)
           for (const item of result.results)
             if (wanted.delete(item.ref.id)) available.set(refKey(item.ref), item)
           after = result.more

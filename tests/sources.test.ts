@@ -5,7 +5,7 @@ import { adfText, extract, storageText } from '../src/server/text'
 import { offerings } from '../src/server/timetable'
 import { expire, Transfer, temporary } from '../src/server/transfer'
 import { details, scheduleColumns } from '../src/shared/directory'
-import { CHUNK, fileLabel } from '../src/shared/source'
+import { CHUNK, fileLabel, refKey } from '../src/shared/source'
 import { database, sqliteQuery } from './db'
 
 const subject = details.parse({
@@ -162,7 +162,22 @@ describe('Source provenance and schedule ingestion', () => {
   })
 })
 
-import { newestRefs, verifyListing } from '../src/server/versions'
+import { listingIds, newestRefs, verifyListing } from '../src/server/versions'
+
+it('never takes a release file from a collection, even beside older candidates', () => {
+  const files = Array.from({ length: 68 }, (_, i) => ({
+    id: 'att' + (i + 1),
+    kind: 'file' as const,
+    space: '24',
+    page: '81',
+    version: 2,
+  }))
+  const required = new Set(files.slice(0, 62).map(refKey))
+  expect(listingIds(files, required)).toEqual(new Set(files.slice(62).map((f) => f.id)))
+  expect(listingIds(files.slice(0, 65), required).size).toBe(0)
+  expect(listingIds(files, true).size).toBe(0)
+  expect(listingIds(files, false).size).toBe(68)
+})
 
 it('chooses the newest revision before testing an eventually consistent attachment list', () => {
   const initial = { id: 'att74', kind: 'file' as const, space: '42', page: '62', version: 1 }

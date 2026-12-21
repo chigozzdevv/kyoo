@@ -20,7 +20,7 @@ import {
   type Review,
   type Work,
 } from '../shared/review'
-import { ref, revKey } from '../shared/source'
+import { type Proof, ref, refKey, revKey } from '../shared/source'
 import { catalogue, editionFor, mayReadEdition, requireEdition, sourcesOf } from './catalogue'
 import { type Active, active, type Context, endpoint, mutation } from './context'
 import { type Access, card, coverage, publicScan, references } from './coverage'
@@ -76,9 +76,13 @@ export async function manyCards(c: Active, rows: Revision<Review>[]) {
     .filter((row) => mayReadEdition(row.data.edition, can))
     .map((row) => card(row, coverage(row.data, can, all.get(row.data.programme || '')), can))
 }
-export async function detail(c: Active, row: Revision<Review>) {
+export async function detail(c: Active, row: Revision<Review>, fresh: Proof[] = []) {
   const r = row.data
-  const [found, q] = await Promise.all([present(c, references(r)), linkedProgramme(c, r)])
+  const [found, q] = await Promise.all([
+    present(c, [...references(r), ...fresh], fresh.length ? new Set(fresh.map(refKey)) : false),
+    linkedProgramme(c, r),
+  ])
+  requireFresh(found, fresh)
   const can = await requireEdition(c, r.edition, found)
   const checks = coverage(r, can, q?.data)
   const status = card(row, checks, can)

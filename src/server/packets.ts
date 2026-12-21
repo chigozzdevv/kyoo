@@ -79,16 +79,15 @@ export function linkedFiles(p: Packet) {
 }
 export async function stable(c: Active, row: Revision<Review>, p: Packet, outputs = true) {
   const t = assertCurrent(p, row)
-  const { status } = await detail(c, row)
-  checkReady(status)
   ensure(
     p.institution === c.cfg.name,
     'The institution changed. Refresh the evidence before continuing.',
   )
-  await verifyCurrent(c, [
+  const { status } = await detail(c, row, [
     ...materials(row.data, p).map((s) => s.proof),
     ...(outputs ? linkedFiles(p) : []),
   ])
+  checkReady(status)
   return t
 }
 export async function dossier(c: Active, id: string): Promise<PacketInfo> {

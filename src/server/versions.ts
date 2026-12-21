@@ -13,3 +13,13 @@ export function newestRefs(refs: Ref[]) {
 export function verifyListing(ref: Ref, listing?: RecordInfo) {
   return !!listing && refKey(ref) === refKey(listing.ref) && listing.ref.version >= ref.version
 }
+
+// A collection can lag a replacement. Never satisfy a release check from it,
+// even if an adjacent candidate on the same page can use the listing.
+export function listingIds(files: Ref[], direct: boolean | ReadonlySet<string>) {
+  if (direct === true) return new Set<string>()
+  const listed = direct ? files.filter((f) => !direct.has(refKey(f))) : files
+  // A few remaining candidates cost less than paging through a large library.
+  if (direct && listed.length <= 4) return new Set<string>()
+  return new Set(listed.map((f) => f.id))
+}

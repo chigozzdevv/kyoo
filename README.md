@@ -135,6 +135,8 @@ npm run forge -- install list
 
 Use `install --upgrade` for an existing installation that needs new permissions. Keep the generated manifest, credentials, exports and academic records out of Git.
 
+For a paid Marketplace release, register a second Forge app and set `KYOO_MARKETPLACE_ID` to its UUID. Run `npm run build:marketplace` and deploy from the release directory it prints. The licensed build checks subscriptions on the server and reports stored account profiles to Atlassian. Cleanup and privacy reporting continue after a subscription ends. The original registration keeps its direct installation link.
+
 </details>
 
 <details>

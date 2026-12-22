@@ -29,7 +29,9 @@ it('renders the public review and form guide without a browser or a Forge sessio
   expect(page).toContain('Request 2 papers')
   expect(page).toContain('Course outline')
   expect(page).not.toContain('Approve paper')
-  expect(page).not.toContain('cursor-spotlight')
+  expect(page).not.toContain('data-moment=')
+  expect(page).toContain('id="review-demo"')
+  expect(page).toContain('id="form-preview"')
 })
 
 it('shows the two file discrepancies against the timetable', () => {

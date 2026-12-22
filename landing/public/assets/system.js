@@ -19,8 +19,6 @@
   - forms: form.form is checked on submit: aria-invalid and the reason under each field to fix, a status line, the
     focus on the first; sent by fetch only to its data-endpoint, and data-sent shown only once that answers
     (references/system.md, Forms).
-  - moments: a page with [data-moment] loads assets/moments/moments.js (references/moments.md), which
-    mounts the dealt moments once; data-ready waits for them.
   - peek: [data-peek] holds rows [data-peek-to="key"] and photographs [data-peek-for="key"] (all but
     the first hidden); the photograph changes at once (MO-07) to the row under the pointer, the
     keyboard focus or a tap. A place's or a service's one moment (references/sections.md).
@@ -572,15 +570,6 @@ function guards() {
   if (repeat.length) { html.dataset.fxRepeat = repeat.join(' '); console.warn(`system.js: effect in more than two sections: ${repeat.join(', ')}`); }
 }
 
-/* ------------------------------------------------------------------ moments
-   The page's one or two dealt moments (assets/moments, references/moments.md): loaded only when the page
-   holds a [data-moment]; data-ready waits for them. mount is idempotent, so nothing mounts twice. */
-async function moments() {
-  if (!document.querySelector('[data-moment]')) return;
-  const m = await import(new URL('moments/moments.js', HERE).href);
-  await m.ready;
-}
-
 function init() {
   try { tone(); } catch (e) { console.warn('system.js: tone', e); }
   nav();
@@ -593,10 +582,9 @@ function init() {
   try { actionbar(); } catch (e) { console.warn('system.js: actionbar', e); const b = document.querySelector('body > nav.actionbar'); if (b) { b.dataset.bar = 'always'; b.inert = false; } }
   try { pictures(); } catch (e) { console.warn('system.js: pictures', e); }
   try { guards(); } catch (e) { console.warn('system.js: guards', e); }
-  Promise.all([
-    visuals().catch(e => console.warn('system.js: visuals', e)),
-    moments().catch(e => console.warn('system.js: moments', e)),
-  ]).finally(() => { document.documentElement.dataset.ready = '1'; });
+  visuals()
+    .catch(e => console.warn('system.js: visuals', e))
+    .finally(() => { document.documentElement.dataset.ready = '1'; });
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
 else init();

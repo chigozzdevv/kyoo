@@ -83,6 +83,7 @@ export const workspace = {
     )
     const selected = await activePerson(p.account)
     const next = contributorOnly(ctx.config.data, selected)
+    next.members[next.members.length - 1].retrievedAt = Date.now()
     const saved = await ctx.store.append(
       'settings',
       'installation',
@@ -100,11 +101,15 @@ export const workspace = {
       'Someone changed the setup. Refresh and compare your changes.',
       'changed',
     )
-    const known = new Map(ctx.config?.data.members.map((m) => [m.id, m.name]))
-    const members = await mapLimit(p.settings.members, async (m) => ({
-      ...m,
-      name: known.get(m.id) ?? (await activePerson(m.id)).name,
-    }))
+    const known = new Map(ctx.config?.data.members.map((m) => [m.id, m]))
+    const members = await mapLimit(p.settings.members, async (m) => {
+      const saved = known.get(m.id)
+      return {
+        ...m,
+        name: saved?.name ?? (await activePerson(m.id)).name,
+        retrievedAt: saved ? (saved.retrievedAt ?? ctx.config?.at) : Date.now(),
+      }
+    })
     const next = settings.parse({ ...p.settings, members })
     const failures = (await checks(next, ctx.actor)).filter((r) => !r.ok)
     ensure(!failures.length, failures.map((f) => f.label + ' — ' + f.message).join(' '))

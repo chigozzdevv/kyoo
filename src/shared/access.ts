@@ -25,6 +25,7 @@ export const line = z.string().trim().min(1).max(200)
 export const person = z.strictObject({ id: account, name: line })
 const profileText = line.max(80).regex(/^[^\p{Cc}\p{Cf}]+$/u)
 export const member = person.extend({
+  retrievedAt: z.number().int().positive().optional(),
   alias: profileText.optional(),
   position: profileText.optional(),
   roles: z

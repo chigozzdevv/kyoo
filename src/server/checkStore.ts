@@ -11,7 +11,7 @@ export const checksDdl = `CREATE TABLE IF NOT EXISTS kyoo_checks (
   body TEXT NOT NULL,
   PRIMARY KEY (tenant,bucket,entry_id)
 )`
-export type Bucket = 'signal' | 'job' | 'notice' | 'page' | 'retry'
+export type Bucket = 'signal' | 'job' | 'notice' | 'page' | 'retry' | 'privacy'
 export const dayMs = 86400000
 type Row = { entry_id: string; logged: number; body: string }
 export type Entry<T> = { id: string; at: number; data: T }
